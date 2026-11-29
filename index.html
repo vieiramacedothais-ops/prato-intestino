@@ -1261,7 +1261,9 @@ const medUn = k => ({peso:'kg', gordura:'%', magra:'kg'})[k] || 'cm';
    - Marinha dos EUA, versão em cm: % = 495 / D − 450
        mulher: D = 1,29579 − 0,35004·log10(cintura+quadril−pescoço) + 0,22100·log10(altura)
        homem:  D = 1,0324 − 0,19077·log10(abdômen−pescoço) + 0,15456·log10(altura)
-   - RFM (massa gorda relativa): mulher 76 − 20·(altura/cintura no umbigo); homem 64 − 20·(altura/cintura)
+   - Katch & McArdle (perimetria), mulheres de 27 a 50 anos; a fórmula original é em polegadas (cm ÷ 2,54):
+       % = 1,19·abdômen + 1,24·coxa direita − 1,45·panturrilha direita − 18,4
+     (as outras idades/sexo usam antebraço ou braço, que o app não mede; aí fica só a Marinha)
    Massa gorda = peso × %; massa magra = peso − massa gorda. Margem de erro de uns 3–4 pontos. */
 function pesoEm(at){
   const ws = state.weights.filter(w=>+w.kg>0); if (!ws.length) return null;
@@ -1274,10 +1276,11 @@ function composicao(m){
   const r = {at:m.at};
   if (homem){ if (+m.abdomen>0 && +m.pescoco>0 && m.abdomen>m.pescoco) r.marinha = 495/(1.0324 - 0.19077*Math.log10(m.abdomen-m.pescoco) + 0.15456*Math.log10(alt)) - 450; }
   else if (+m.cintura>0 && +m.quadril>0 && +m.pescoco>0) r.marinha = 495/(1.29579 - 0.35004*Math.log10(+m.cintura + +m.quadril - m.pescoco) + 0.22100*Math.log10(alt)) - 450;
-  const cin = +m.abdomen || +m.cintura;
-  if (cin>0) r.rfm = (homem?64:76) - 20*(alt/cin);
-  ['marinha','rfm'].forEach(k=>{ if (r[k]!=null && !(r[k]>2 && r[k]<70)) delete r[k]; });
-  r.pct = r.marinha!=null ? r.marinha : r.rfm;
+  const idade = +p.idade, coxa = +m.coxaD || +m.coxaE, pant = +m.pantD || +m.pantE;
+  if (!homem && idade>=27 && idade<=50 && +m.abdomen>0 && coxa>0 && pant>0)
+    r.katch = 1.19*(m.abdomen/2.54) + 1.24*(coxa/2.54) - 1.45*(pant/2.54) - 18.4;
+  ['marinha','katch'].forEach(k=>{ if (r[k]!=null && !(r[k]>2 && r[k]<70)) delete r[k]; });
+  r.pct = r.marinha!=null ? r.marinha : r.katch;
   if (r.pct==null) return null;
   const kg = pesoEm(m.at); if (kg){ r.peso = kg; r.gordaKg = kg*r.pct/100; r.magraKg = kg - r.gordaKg; }
   return r;
@@ -1380,7 +1383,7 @@ function compCard(){
   const card = h('div',{class:'card'}, h('div',{class:'card-head'}, h('h3',{},'Composição corporal'), h('span',{class:'muted small'},'estimativa com fita')));
   if (!(+P().altura>100)){ card.append(h('p',{class:'small',style:'margin:0 0 8px'},'Para calcular, preciso da sua altura no perfil.'), h('button',{class:'btn ghost block',onclick:()=>openOnboarding(true)},'Completar perfil')); return card; }
   const cs = medList().map(composicao).filter(Boolean);
-  if (!cs.length){ card.append(h('p',{class:'small muted',style:'margin:0'}, 'Registre '+(P().sexo==='m'?'pescoço e abdômen':'pescoço, cintura e quadril')+' para ver seu percentual de gordura, massa gorda e massa magra.')); return card; }
+  if (!cs.length){ card.append(h('p',{class:'small muted',style:'margin:0'}, 'Registre '+(P().sexo==='m'?'pescoço e abdômen':'pescoço, cintura e quadril (ou abdômen, coxa e panturrilha)')+' para ver seu percentual de gordura, massa gorda e massa magra.')); return card; }
   const c = cs[cs.length-1], f = cs[0];
   const stat = (lbl, val, sub) => h('div',{class:'stat'}, h('b',{},val), h('span',{},lbl), sub ? h('span',{style:'display:block;font-size:11px;margin-top:2px'},sub) : null);
   const dif = (a,b,u) => cs.length>1 && a!=null && b!=null ? medDiff(a-b)+u+' desde '+dataStr(f.at).slice(0,5) : null;
@@ -1389,8 +1392,8 @@ function compCard(){
     c.gordaKg ? stat('massa gorda', nf(c.gordaKg,1)+' kg', dif(c.gordaKg,f.gordaKg,' kg')) : null,
     c.magraKg ? stat('massa magra', nf(c.magraKg,1)+' kg', dif(c.magraKg,f.magraKg,' kg')) : null));
   card.append(h('p',{class:'small',style:'margin:10px 0 0'}, 'Faixa: ', h('b',{}, faixaGordura(c.pct))));
-  if (c.marinha!=null && c.rfm!=null) card.append(h('p',{class:'small muted',style:'margin:4px 0 0'}, 'Método da Marinha: '+nf(c.marinha,1)+'% · RFM: '+nf(c.rfm,1)+'%'+(Math.abs(c.marinha-c.rfm)<=4?' (os dois batem, bom sinal)':' (diferença grande: confira as medidas)')));
-  else if (c.marinha==null) card.append(h('p',{class:'small muted',style:'margin:4px 0 0'}, 'Calculado só pela RFM (altura e cintura). Meça também '+(P().sexo==='m'?'o pescoço':'pescoço e quadril')+' para usar o método da Marinha, mais completo.'));
+  if (c.marinha!=null && c.katch!=null) card.append(h('p',{class:'small muted',style:'margin:4px 0 0'}, 'Método da Marinha: '+nf(c.marinha,1)+'% · Katch & McArdle: '+nf(c.katch,1)+'%'+(Math.abs(c.marinha-c.katch)<=4?' (os dois batem, bom sinal)':' (diferença grande: confira as medidas)')));
+  else if (c.marinha==null) card.append(h('p',{class:'small muted',style:'margin:4px 0 0'}, 'Calculado só por Katch & McArdle (abdômen, coxa e panturrilha). Meça também pescoço, cintura e quadril para comparar com o método da Marinha.'));
   if (!c.gordaKg) card.append(h('p',{class:'small muted',style:'margin:4px 0 0'}, 'Registre o peso junto com as medidas para ver massa gorda e massa magra.'));
   card.append(h('p',{class:'small muted',style:'margin:8px 0 0'}, 'A massa magra inclui músculos, ossos, água e órgãos. Se ela sobe enquanto a gordura cai, você está ganhando músculo. As contas com fita podem errar uns 3 a 4 pontos: acompanhe a tendência, não o número de um dia.'));
   return card;
