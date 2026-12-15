@@ -159,6 +159,12 @@ header.top h1{font-size:26px;line-height:1.05}
 .medrow:first-of-type{border-top:0}
 .medrow .small{grid-column:1/-1}
 .medhist{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 0;color:var(--ink);font:inherit}
+.biocmp{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.biocmp th,.biocmp td{padding:7px 0 7px 6px;text-align:right;border-top:1px solid var(--line);font-weight:400;white-space:nowrap}
+.biocmp thead th,.biocmp thead td{border-top:0;font-size:12px;font-weight:600;color:var(--muted);vertical-align:top}
+.biocmp small{display:block;font-weight:400;font-size:11px}
+.biocmp tbody th{text-align:left;padding-left:0}
+.biocmp tbody td:nth-child(3){font-weight:600}
 .medlembrete{border:1.5px solid var(--accent)}
 .chip{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--surface-2);color:var(--ink);border:0}
 .chip.badge{background:var(--accent-soft)}
@@ -201,7 +207,7 @@ header.top h1{font-size:26px;line-height:1.05}
 .menu span{font-size:13px;color:var(--muted)}
 label.f,.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 .f .hint{font-weight:400;font-size:13px;color:var(--muted)}
-input[type=datetime-local],input[type=time],input[type=number],textarea,input[type=text],input[type=password],select{font:inherit;font-weight:400;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+input[type=date],input[type=datetime-local],input[type=time],input[type=number],textarea,input[type=text],input[type=password],select{font:inherit;font-weight:400;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
 textarea{resize:none}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -1254,7 +1260,7 @@ const MEDIDAS = [
   {k:'pantE', t:'Panturrilha esquerda', curto:'Panturrilha esq.', dica:'Mesmo ponto da panturrilha direita.'}];
 const MED_GRAF = [{t:'% Gordura',ks:['gordura']},{t:'Massa magra',ks:['magra']},{t:'Peso',ks:['peso']},{t:'Pescoço',ks:['pescoco']},{t:'Quadril',ks:['quadril']},{t:'Busto',ks:['busto']},{t:'Cintura',ks:['cintura']},{t:'Abdômen',ks:['abdomen']},{t:'Coxas',ks:['coxaD','coxaE']},{t:'Panturrilhas',ks:['pantD','pantE']}];
 let medGraf = '% Gordura';
-const medList = () => (state.measures||[]).slice().sort((a,b)=>a.at-b.at);
+const medList = () => (state.measures||[]).filter(m=>!isBio(m)).sort((a,b)=>a.at-b.at);
 const medNome = k => ({peso:'Peso', gordura:'Gordura', magra:'Massa magra'})[k] || MEDIDAS.find(m=>m.k===k).t;
 const medUn = k => ({peso:'kg', gordura:'%', magra:'kg'})[k] || 'cm';
 /* Composição corporal (estimativas com fita):
@@ -1354,9 +1360,10 @@ function renderMedidas(v){
     v.append(h('div',{class:'card'+(dias<=0?' medlembrete':'')}, h('div',{class:'card-head'}, h('h3',{},'Lembrete'), h('span',{class:'muted small'},'a cada 5 semanas')),
       h('p',{class:'small',style:'margin:0'}, dias<=0 ? 'Já passaram 5 semanas desde a última medição. Hora de medir de novo!' : 'Próxima medição: '+dataStr(prox)+' ('+(dias===1?'amanhã':'daqui a '+dias+' dias')+').'),
       dias<=0 ? h('button',{class:'btn primary block',style:'margin-top:10px',onclick:()=>openMedidas()},'Medir agora') : null)); }
-  if (!l.length && !pesoS.length) return;
+  const bios = bioList();
   // composição corporal
   v.append(compCard());
+  if (!l.length && !pesoS.length && !bios.length) return;
   // evolução: primeira x atual x anterior
   const rows = [['peso'], ...MEDIDAS.map(m=>[m.k])].map(([k])=>{ const s=medSerie(k); if (!s.length) return null; const a=s[s.length-1], f=s[0], p=s[s.length-2];
     return h('div',{class:'medrow'}, h('span',{}, medNome(k)), h('b',{}, nf(a.v,1)+' '+medUn(k)),
@@ -1365,25 +1372,30 @@ function renderMedidas(v){
   // gráfico
   const opt = MED_GRAF.find(o=>o.t===medGraf) || MED_GRAF[0];
   const cores = ['var(--accent)','var(--work)'];
-  const series = opt.ks.map((k,i)=>({nome:medNome(k), cor:cores[i], dash:i===1, pts:medSerie(k)})).filter(s=>s.pts.length);
+  const series = opt.ks.map((k,i)=>({nome:medNome(k), cor:cores[i], dash:i===1, pts:medSerie(k)}));
+  const bk = {gordura:'pct', magra:'magraKg'}[opt.ks[0]];
+  if (bk){ series[0].nome = 'Fita'; series.push({nome:'Bioimpedância', cor:cores[1], dash:true, pts:bios.filter(b=>b[bk]).map(b=>({t:b.at, v:b[bk]}))}); }
+  for (let i=series.length-1;i>=0;i--) if (!series[i].pts.length) series.splice(i,1);
   const box = h('div',{class:'card chart'}, h('h3',{style:'margin-bottom:8px'},'Gráfico'),
     h('div',{class:'seg',style:'margin-bottom:10px'}, MED_GRAF.map(o=>h('button',{class:'pill','aria-pressed':String(o.t===opt.t),onclick:()=>{ medGraf=o.t; render(); }}, o.t))));
-  if (series.length && series.some(s=>s.pts.length>=2)){
-    if (series.length>1) box.append(legendEl(series.map((s,i)=>[s.nome, i?'--work':'--accent'])));
+  if (series.reduce((n,s)=>n+s.pts.length,0)>=2){
+    if (series.length>1 || series[0].nome==='Bioimpedância') box.append(legendEl(series.map(s=>[s.nome, s.cor.slice(4,-1)])));
     const c = medLineChart(series, medUn(opt.ks[0]), opt.t+' ao longo do tempo'); box.append(c.svg, c.cap);
   } else box.append(h('p',{class:'muted small',style:'margin:0'}, series.length ? 'Registre mais uma vez para ver a linha do gráfico.' : 'Ainda não há registros de '+opt.t.toLowerCase()+'.'));
   v.append(box);
   // histórico
-  if (l.length) v.append(h('div',{class:'card'}, h('h3',{style:'margin-bottom:6px'},'Histórico'),
-    l.slice().reverse().map(m=>h('button',{class:'medhist',onclick:()=>openMedidas(m)},
+  const hist = l.concat((state.measures||[]).filter(isBio)).sort((a,b)=>b.at-a.at);
+  if (hist.length) v.append(h('div',{class:'card'}, h('h3',{style:'margin-bottom:6px'},'Histórico'),
+    hist.map(m=>isBio(m) ? h('button',{class:'medhist',onclick:()=>openBio(m)}, h('b',{}, dataStr(m.at)+' · Bioimpedância'), h('span',{class:'small muted'}, m.nota.slice(BIO_TAG.length)))
+      : h('button',{class:'medhist',onclick:()=>openMedidas(m)},
       h('b',{}, dataStr(m.at)),
       h('span',{class:'small muted'}, MEDIDAS.filter(x=>+m[x.k]>0).map(x=>(x.curto||x.t).replace('Panturrilha','Pant.')+' '+nf(m[x.k],1)).join(' · ') || 'Sem valores')))));
 }
 function compCard(){
   const card = h('div',{class:'card'}, h('div',{class:'card-head'}, h('h3',{},'Composição corporal'), h('span',{class:'muted small'},'estimativa com fita')));
-  if (!(+P().altura>100)){ card.append(h('p',{class:'small',style:'margin:0 0 8px'},'Para calcular, preciso da sua altura no perfil.'), h('button',{class:'btn ghost block',onclick:()=>openOnboarding(true)},'Completar perfil')); return card; }
+  if (!(+P().altura>100)){ card.append(h('p',{class:'small',style:'margin:0 0 8px'},'Para calcular, preciso da sua altura no perfil.'), h('button',{class:'btn ghost block',onclick:()=>openOnboarding(true)},'Completar perfil'), ...bioBloco([])); return card; }
   const cs = medList().map(composicao).filter(Boolean);
-  if (!cs.length){ card.append(h('p',{class:'small muted',style:'margin:0'}, 'Registre '+(P().sexo==='m'?'pescoço e abdômen':'pescoço, cintura e quadril (ou abdômen, coxa e panturrilha)')+' para ver seu percentual de gordura, massa gorda e massa magra.')); return card; }
+  if (!cs.length){ card.append(h('p',{class:'small muted',style:'margin:0'}, 'Registre '+(P().sexo==='m'?'pescoço e abdômen':'pescoço, cintura e quadril (ou abdômen, coxa e panturrilha)')+' para ver seu percentual de gordura, massa gorda e massa magra.'), ...bioBloco([])); return card; }
   const c = cs[cs.length-1], f = cs[0];
   const stat = (lbl, val, sub) => h('div',{class:'stat'}, h('b',{},val), h('span',{},lbl), sub ? h('span',{style:'display:block;font-size:11px;margin-top:2px'},sub) : null);
   const dif = (a,b,u) => cs.length>1 && a!=null && b!=null ? medDiff(a-b)+u+' desde '+dataStr(f.at).slice(0,5) : null;
@@ -1395,7 +1407,7 @@ function compCard(){
   if (c.marinha!=null && c.katch!=null) card.append(h('p',{class:'small muted',style:'margin:4px 0 0'}, 'Método da Marinha: '+nf(c.marinha,1)+'% · Katch & McArdle: '+nf(c.katch,1)+'%'+(Math.abs(c.marinha-c.katch)<=4?' (os dois batem, bom sinal)':' (diferença grande: confira as medidas)')));
   else if (c.marinha==null) card.append(h('p',{class:'small muted',style:'margin:4px 0 0'}, 'Calculado só por Katch & McArdle (abdômen, coxa e panturrilha). Meça também pescoço, cintura e quadril para comparar com o método da Marinha.'));
   if (!c.gordaKg) card.append(h('p',{class:'small muted',style:'margin:4px 0 0'}, 'Registre o peso junto com as medidas para ver massa gorda e massa magra.'));
-  card.append(h('p',{class:'small muted',style:'margin:8px 0 0'}, 'A massa magra inclui músculos, ossos, água e órgãos. Se ela sobe enquanto a gordura cai, você está ganhando músculo. As contas com fita podem errar uns 3 a 4 pontos: acompanhe a tendência, não o número de um dia.'));
+  card.append(h('p',{class:'small muted',style:'margin:8px 0 0'}, 'A massa magra inclui músculos, ossos, água e órgãos. Se ela sobe enquanto a gordura cai, você está ganhando músculo. As contas com fita podem errar uns 3 a 4 pontos: acompanhe a tendência, não o número de um dia.'), ...bioBloco(cs));
   return card;
 }
 function openMedidas(existing){
@@ -1442,6 +1454,122 @@ function openMedidas(existing){
     fields, h('label',{class:'f',for:'med-nota'},'Observação (opcional)', nota));
   const s = openSheet(ed ? 'Editar medidas' : 'Registrar medidas', body, [del || h('button',{class:'btn ghost',onclick:()=>s.close()},'Cancelar'), save]);
   showDicas();
+}
+/* ---------- bioimpedância ----------
+   Fica guardada como uma linha da aba "Medidas" da planilha, sem medidas de fita e com os valores escritos
+   por extenso na coluna Observação ("Bioimpedância — Peso 65,4 kg · Gordura 28,4 % · …"). Assim não precisa mudar o Código.gs.
+   A foto/PDF do exame só serve para a leitura da IA e não é guardada. */
+const BIO_TAG = 'Bioimpedância — ';
+const BIO = [
+  {k:'peso', t:'Peso', un:'kg', min:20, max:400},
+  {k:'pct', t:'Gordura', un:'%', min:2, max:75},
+  {k:'gordaKg', t:'Massa gorda', un:'kg', min:1, max:250},
+  {k:'magraKg', t:'Massa magra', un:'kg', min:10, max:200},
+  {k:'musculo', t:'Músculo', un:'kg', min:5, max:150},
+  {k:'agua', t:'Água', un:'%', min:20, max:85},
+  {k:'visceral', t:'Gordura visceral', un:'nível', min:1, max:60},
+  {k:'tmb', t:'Metabolismo basal', un:'kcal', min:500, max:5000}];
+function bioNum(v, k){
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  let s = String(v==null ? '' : v).replace(/[^\d.,]/g,''); if (!s) return null;
+  if (s.includes(',')) s = s.replace(/\./g,'').replace(',','.'); else if (k==='tmb') s = s.replace(/\.(?=\d{3}$)/,'');
+  const n = +s; return isFinite(n) ? n : null;
+}
+const isBio = m => !!m && String(m.nota||'').startsWith(BIO_TAG) && !MEDIDAS.some(x=>+m[x.k]>0);
+const bioNota = b => BIO_TAG + BIO.filter(f=>b[f.k]!=null).map(f=>f.t+' '+String(b[f.k]).replace('.',',')+(f.un==='nível' ? '' : ' '+f.un)).join(' · ');
+function bioCompleta(b){ // completa o que dá para calcular com o que veio no exame
+  const r = Object.assign({}, b), r1 = n => Math.round(n*10)/10;
+  if (r.pct==null && r.gordaKg && r.peso) r.pct = r1(r.gordaKg/r.peso*100);
+  if (r.gordaKg==null && r.pct && r.peso) r.gordaKg = r1(r.peso*r.pct/100);
+  if (r.magraKg==null && r.gordaKg && r.peso) r.magraKg = r1(r.peso-r.gordaKg);
+  return r;
+}
+function bioLe(m){
+  const b = {id:m.id, at:m.at};
+  m.nota.slice(BIO_TAG.length).split(' · ').forEach(p=>{ const f = BIO.find(x=>p.startsWith(x.t+' ') && /^\d/.test(p.slice(x.t.length+1))); if (f) b[f.k] = bioNum(p.slice(f.t.length+1), f.k); });
+  return b;
+}
+const bioList = () => (state.measures||[]).filter(isBio).map(m=>bioCompleta(bioLe(m))).filter(b=>b.pct).sort((a,b)=>a.at-b.at);
+function bioBloco(cs){ // comparação fita x bioimpedância, dentro do quadro de composição corporal
+  const bs = bioList(), b = bs[bs.length-1];
+  const btn = h('button',{class:'btn ghost block',style:'margin-top:12px',onclick:()=>openBio()}, '📎 Anexar bioimpedância');
+  if (!b) return [btn, h('p',{class:'small muted',style:'margin:6px 0 0'}, 'Tem um exame ou print da balança? Anexe a foto ou o PDF para comparar com a conta da fita.')];
+  const c = cs.slice().sort((x,y)=>Math.abs(x.at-b.at)-Math.abs(y.at-b.at))[0];
+  const cel = (v,un) => v==null ? '—' : nf(v,1)+(un==='%'?'%':' '+un);
+  const lin = (t,a,bb,un,du) => h('tr',{}, h('th',{scope:'row'},t), h('td',{},cel(a,un)), h('td',{},cel(bb,un)), h('td',{}, a!=null && bb!=null ? medDiff(Math.round(bb*10)/10-Math.round(a*10)/10)+du : '—'));
+  const out = [h('h4',{style:'margin:14px 0 4px;font-size:14px'}, c ? 'Fita × bioimpedância' : 'Bioimpedância')];
+  if (c){
+    out.push(h('table',{class:'biocmp'},
+      h('thead',{}, h('tr',{}, h('td',{}), h('th',{scope:'col'},'Fita', h('small',{},dataStr(c.at).slice(0,5))), h('th',{scope:'col'},'Bio', h('small',{},dataStr(b.at).slice(0,5))), h('th',{scope:'col'},'Diferença'))),
+      h('tbody',{}, lin('Gordura',c.pct,b.pct,'%',' pts'), lin('Massa gorda',c.gordaKg,b.gordaKg,'kg',' kg'), lin('Massa magra',c.magraKg,b.magraKg,'kg',' kg'))));
+    const d = Math.abs(b.pct-c.pct), dias = Math.round(Math.abs(b.at-c.at)/864e5);
+    out.push(h('p',{class:'small',style:'margin:8px 0 0'}, d<=4 ? 'Os dois estão próximos: a diferença cabe na margem de erro dos métodos.' : 'Os dois estão distantes. Confira as medidas da fita e se o exame foi feito em jejum e hidratada: água, comida e treino no dia mudam a bioimpedância.'));
+    if (dias>14) out.push(h('p',{class:'small muted',style:'margin:4px 0 0'}, 'Há '+dias+' dias entre a fita e o exame. Para comparar melhor, faça os dois na mesma semana.'));
+  } else out.push(h('p',{class:'small',style:'margin:0'}, 'Gordura: ', h('b',{},cel(b.pct,'%')), b.gordaKg?' · Massa gorda: '+cel(b.gordaKg,'kg'):'', b.magraKg?' · Massa magra: '+cel(b.magraKg,'kg'):''));
+  const mais = BIO.filter(f=>['musculo','agua','visceral','tmb'].includes(f.k) && b[f.k]!=null);
+  if (mais.length) out.push(h('div',{class:'chips',style:'margin-top:10px'}, mais.map(f=>h('span',{class:'chip'}, f.t+': '+(f.un==='nível' ? 'nível '+nf(b[f.k],1) : cel(b[f.k],f.un))))));
+  out.push(btn);
+  return out;
+}
+function openBio(existing){
+  const ed = !!existing, b0 = ed ? bioLe(existing) : {}, inputs = {};
+  const when = h('input',{type:'date',id:'bio-when',max:dayKey(Date.now()),value:dayKey(ed ? existing.at : Date.now())});
+  const fields = BIO.map(f=>{ const i = h('input',{type:'text',inputmode:'decimal',autocomplete:'off',id:'bio-'+f.k,placeholder:f.un}); if (b0[f.k]!=null) i.value = String(b0[f.k]).replace('.',','); inputs[f.k] = i;
+    return h('label',{class:'f',for:'bio-'+f.k}, f.t+' ('+f.un+')', i); });
+  const aviso = h('p',{class:'small',role:'status',style:'margin:0'}, 'Escolha a foto, o print ou o PDF e a IA preenche os campos. Se preferir, digite os valores.');
+  const fin = h('input',{type:'file',accept:'image/*,application/pdf',class:'overlay-file','aria-label':'Escolher foto ou PDF da bioimpedância'});
+  const lab = h('label',{class:'btn ghost block',style:'position:relative;overflow:hidden'}, '📎 Escolher foto ou PDF', fin);
+  const diz = (t, ruim) => { aviso.textContent = t; aviso.style.color = ruim ? 'var(--warn)' : ''; };
+  fin.onchange = async () => {
+    const f = fin.files[0]; fin.value = ''; if (!f) return;
+    if (!navigator.onLine){ diz('Sem internet agora, e a IA precisa dela para ler o exame. Digite os valores ou tente mais tarde.', true); return; }
+    if (!state.info || !state.info.hasKey){ diz('A IA ainda não está ligada (Configurações → IA). Enquanto isso, dá para digitar os valores.', true); return; }
+    const pdf = f.type==='application/pdf' || /\.pdf$/i.test(f.name);
+    if (pdf && f.size > 14*1024*1024){ diz('Esse PDF é grande demais. Tire um print da página do resultado e anexe a imagem.', true); return; }
+    lab.firstChild.textContent = 'Lendo o exame…'; lab.style.opacity = '.6'; fin.disabled = true; save.disabled = true; diz('Isso pode levar alguns segundos.');
+    try {
+      let arq;
+      if (pdf) arq = {mime:'application/pdf', data: await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]); fr.onerror=()=>rej(new Error('Não consegui abrir o PDF.')); fr.readAsDataURL(f); })};
+      else arq = resize(await loadImg(f), 1800).toDataURL('image/jpeg', .88).split(',')[1];
+      const r = await run('askGemini', 'O arquivo anexado é o resultado de uma bioimpedância (laudo, folha de resultado ou print do app de uma balança). Copie os valores que aparecem nele. Responda SOMENTE com JSON:\n'+
+        '{"data":"aaaa-mm-dd" ou null,"peso_kg":n,"gordura_pct":n,"massa_gorda_kg":n,"massa_magra_kg":n,"musculo_kg":n,"agua_pct":n,"agua_litros":n,"visceral_nivel":n,"metabolismo_kcal":n}\n'+
+        'Regras: use null em tudo o que não estiver escrito no arquivo; não calcule nem estime nada. Use ponto como separador decimal. '+
+        'Não confunda o valor medido com a faixa de referência ("normal", "ideal", "meta"). Se houver várias datas, use só a mais recente. '+
+        '"massa_magra_kg" é a massa livre de gordura (fat free mass). "musculo_kg" é a massa muscular esquelética ou, se não houver, a massa muscular em kg. '+
+        '"visceral_nivel" é só o nível da gordura visceral; se vier em cm², use null.', [arq]);
+      if (!r) throw new Error('Não consegui ler esse arquivo.');
+      const b = {}; const pega = (k,v) => { const n = bioNum(v,k), f2 = BIO.find(x=>x.k===k); if (n!=null && n>=f2.min && n<=f2.max) b[k] = Math.round(n*10)/10; };
+      pega('peso',r.peso_kg); pega('pct',r.gordura_pct); pega('gordaKg',r.massa_gorda_kg); pega('magraKg',r.massa_magra_kg); pega('musculo',r.musculo_kg); pega('agua',r.agua_pct); pega('visceral',r.visceral_nivel); pega('tmb',r.metabolismo_kcal);
+      if (b.agua==null && b.peso && bioNum(r.agua_litros)) pega('agua', bioNum(r.agua_litros)/b.peso*100);
+      const c = bioCompleta(b), n = Object.keys(b).length;
+      if (!n) throw new Error('Não achei valores de bioimpedância nesse arquivo. Tente uma foto mais nítida ou digite os valores.');
+      BIO.forEach(x=>{ inputs[x.k].value = c[x.k]!=null ? String(c[x.k]).replace('.',',') : ''; });
+      const temData = /^\d{4}-\d{2}-\d{2}$/.test(r.data||'') && r.data <= dayKey(Date.now()); if (temData) when.value = r.data;
+      diz('Pronto! Confira os valores com o exame antes de salvar.'+(temData ? '' : ' Não achei a data, confira também.')+(c.pct==null ? ' Faltou o % de gordura.' : ''), c.pct==null);
+    } catch(e){ diz(errMsg(e), true); }
+    lab.firstChild.textContent = '📎 Escolher foto ou PDF'; lab.style.opacity = ''; fin.disabled = false; save.disabled = false;
+  };
+  let conferiu = false;
+  const save = h('button',{class:'btn primary',onclick:async()=>{
+    let b = {}, bad = '';
+    BIO.forEach(f=>{ if (inputs[f.k].value.trim()==='') return; const n = bioNum(inputs[f.k].value, f.k); if (n==null || n<f.min || n>f.max) bad = bad || f.t; else b[f.k] = Math.round(n*10)/10; });
+    if (bad){ toast('Confira o valor de '+bad.toLowerCase()); return; }
+    b = bioCompleta(b);
+    if (b.pct==null){ toast('Preencha o % de gordura'); return; }
+    if (!conferiu && b.peso && b.gordaKg && Math.abs(b.peso*b.pct/100-b.gordaKg)>1.5){ conferiu = true; diz('O % de gordura não combina com a massa gorda: '+nf(b.pct,1)+'% de '+nf(b.peso,1)+' kg dá '+nf(b.peso*b.pct/100,1)+' kg. Corrija ou deixe a massa gorda e a massa magra em branco que o app calcula. Se no exame está assim mesmo, toque em Salvar de novo.', true); aviso.scrollIntoView({block:'center'}); return; }
+    const [yy,mm,dd] = when.value.split('-').map(Number), hoje = new Date();
+    const at = !when.value ? Date.now() : ed && dayKey(existing.at)===when.value ? existing.at : new Date(yy,mm-1,dd,hoje.getHours(),hoje.getMinutes()).getTime();
+    const rec = {id: ed ? existing.id : null, at, dataStr:dataStr(at), nota:bioNota(b)}; MEDIDAS.forEach(m=>{ rec[m.k] = null; });
+    save.disabled = true;
+    try { const r = await run('saveMeasure', rec); state.measures = (state.measures||[]).filter(x=>x.id!==r.id).concat(r); s.close(); render(); toast(ed ? 'Bioimpedância atualizada' : 'Bioimpedância salva'); }
+    catch(e){ toast(errMsg(e)); save.disabled = false; }
+  }}, 'Salvar');
+  let confirming = false;
+  const del = ed ? h('button',{class:'btn danger',onclick:async()=>{ if (!confirming){ confirming=true; del.textContent='Toque de novo para apagar'; return; }
+    await run('deleteMeasure', {id:existing.id}); state.measures = (state.measures||[]).filter(x=>x.id!==existing.id); s.close(); render(); toast('Bioimpedância apagada'); }},'Apagar') : null;
+  const s = openSheet(ed ? 'Editar bioimpedância' : 'Anexar bioimpedância', h('div',{style:'display:flex;flex-direction:column;gap:14px'}, lab, aviso,
+    h('label',{class:'f',for:'bio-when'},'Data do exame', when), h('div',{class:'grid2',style:'align-items:end'}, fields),
+    h('p',{class:'small muted',style:'margin:0'}, 'Só o % de gordura é obrigatório. O arquivo serve só para a leitura e não fica guardado.')), [del || h('button',{class:'btn ghost',onclick:()=>s.close()},'Cancelar'), save]);
 }
 function medTodayCard(){
   if (!medVencida()) return null;
