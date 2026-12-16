@@ -42,6 +42,7 @@ header.top h1{font-size:26px;line-height:1.05}
 .syncpill{border:0;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:600;background:var(--surface-2);color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .syncpill i{width:8px;height:8px;border-radius:99px;background:var(--muted)}
 .syncpill.ok i{background:var(--accent)} .syncpill.wait i{background:var(--carb)} .syncpill.off i{background:var(--warn)}
+.fora .nav,.fora .hbtns{display:none}
 .hbtns{display:flex;gap:8px;align-items:center}
 .chip.pend{background:var(--stool-soft)}
 .gear{border:0;background:var(--surface-2);width:40px;height:40px;border-radius:999px;display:grid;place-items:center;flex:none}
@@ -310,6 +311,7 @@ textarea{resize:none}
 </div></nav>
 <div id="sheet-root"></div>
 
+<script src="config.js"></script>
 <script>
 (() => {
 /* ================= utilidades ================= */
@@ -331,24 +333,416 @@ const svgEl = (html) => { const d=document.createElement('div'); d.innerHTML=htm
 /* ================= armazenamento local + sincronização ================= */
 const idb = (() => {
   let dbp;
-  const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('prato-intestino', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+  const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('prato-login', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
   const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('kv', mode); const q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
-  return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
+  return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)), clear: () => tx('readwrite', s => s.clear()) };
 })();
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 let cfg = null, outbox = [], syncing = false, syncErr = '', lastSync = 0;
 const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ''; } })();
-async function api(action, payload, timeoutMs = 90000) {
-  if (!cfg) throw new Error('Conecte o app à sua conta Google nas configurações.');
+/* ================= conta Google: login, Drive, planilha e Gemini =================
+   O app fala direto com o Google. Os dados ficam no Drive de quem entrou; nada passa por servidor nosso.
+   Permissão pedida: drive.file (só os arquivos que o próprio app criou). */
+const CLIENT_ID = String(window.PRATO_CLIENT_ID || '').trim();
+const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const HOME = location.origin + location.pathname.replace(/index\.html$/, '');
+const DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files', SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
+const FOLDER_NAME = 'Prato & Intestino', DATA_NAME = 'dados-do-app (não apagar).json', SHEET_NAME = 'Diário Prato & Intestino';
+const ls = { get: k => { try { return localStorage.getItem('prato-login:' + k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('prato-login:' + k) : localStorage.setItem('prato-login:' + k, v); } catch (e) {} } };
+const tokenOk = () => !!(cfg && cfg.tok && cfg.exp > Date.now() + 60000);
+const authErr = () => Object.assign(new Error('Toque em "Renovar" para entrar de novo na sua conta Google.'), { auth: true });
+const saveCfg = () => idb.set('cfg', cfg);
+const inAppBrowser = () => /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent);
+
+async function login(opts = {}) {
+  if (!CLIENT_ID) { toast('Falta o código de login do Google no arquivo config.js.'); return; }
+  if (!navigator.onLine) { toast('Sem internet agora. Tente entrar quando a conexão voltar.'); return; }
+  if (inAppBrowser()) { toast('Abra este link no Chrome ou no Safari para entrar.'); return; }
+  if (cfg) await persistNow();
+  const st = uid(); ls.set('state', st); ls.set('silent', opts.silent ? '1' : null);
+  const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: HOME, response_type: 'token', scope: SCOPE, state: st });
+  if (opts.silent) q.set('prompt', 'none'); else if (!cfg || opts.trocar) q.set('prompt', 'select_account');
+  if (cfg && cfg.email && !opts.trocar) q.set('login_hint', cfg.email);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
+}
+/* volta do Google: lê a autorização que vem no endereço e limpa o endereço */
+function readReturn() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (!p.has('access_token') && !p.has('error')) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  const good = p.get('state') && p.get('state') === ls.get('state'), silent = ls.get('silent') === '1';
+  ls.set('state', null); ls.set('silent', null);
+  if (!good) return { error: 'state', silent };
+  if (p.get('error')) return { error: p.get('error'), silent };
+  if (!String(p.get('scope') || '').includes('drive.file')) return { error: 'scope', silent };
+  return { tok: p.get('access_token'), exp: Date.now() + (+p.get('expires_in') || 3600) * 1000, silent };
+}
+async function acceptLogin(r) {
+  if (r.error) {
+    if (!r.silent) toast(r.error === 'access_denied' ? 'Você cancelou a entrada.' : r.error === 'scope' ? 'O app precisa da permissão do Drive para guardar seus registros.' : 'Não consegui entrar. Tente de novo.');
+    return;
+  }
+  let who;
+  try { who = (await gfetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)', {}, r.tok)).user; }
+  catch (e) { toast(errMsg(e)); return; }
+  const novo = { uid: who.permissionId, email: who.emailAddress, tok: r.tok, exp: r.exp };
+  if (cfg && cfg.uid !== novo.uid) { // outra conta: nunca mistura os dados das duas
+    const ok = await askSwitch(novo.email);
+    if (!ok) return;
+    await wipeLocal();
+  }
+  cfg = Object.assign({}, cfg || {}, novo); await saveCfg();
+}
+function askSwitch(email) {
+  return new Promise(res => {
+    const n = outbox.length;
+    const s = openSheet('Trocar de conta?', h('div', { style: 'display:flex;flex-direction:column;gap:12px' },
+      h('p', { style: 'margin:0' }, 'Este celular está com os registros de ' + cfg.email + '. Você entrou agora com ' + email + '.'),
+      h('p', { class: 'muted small', style: 'margin:0' }, 'Se trocar, o app passa a mostrar os registros da conta nova. Os da conta anterior continuam guardados no Drive dela.'),
+      n ? h('p', { class: 'small', style: 'margin:0;color:var(--warn)' }, 'Atenção: ' + n + (n > 1 ? ' registros ainda não foram enviados e seriam perdidos.' : ' registro ainda não foi enviado e seria perdido.')) : null),
+      [h('button', { class: 'btn ghost', onclick: () => done(false) }, 'Ficar na anterior'), h('button', { class: 'btn primary', onclick: () => done(true) }, 'Trocar')], () => done(false));
+    let fim = false; const done = v => { if (fim) return; fim = true; s.close(); res(v); };
+  });
+}
+async function wipeLocal() {
+  clearTimeout(persistT); clearTimeout(syncT); clearTimeout(mirrorT);
+  await idb.clear(); outbox = []; syncErr = ''; lastSync = 0; cfg = null;
+  Object.assign(state, emptyDoc(), { info: {}, workoutCurrent: null, loaded: false });
+}
+
+async function gfetch(url, opt = {}, tok) {
   if (!navigator.onLine) throw new Error('Sem internet agora.');
-  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), timeoutMs);
-  let res;
-  try { res = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token: cfg.token, tz: TZ, action }, payload)), signal: ctl.signal }); }
-  catch (e) { throw new Error(e.name === 'AbortError' ? 'A conexão demorou demais.' : 'Sem conexão com o Google agora.'); }
+  if (!tok && !tokenOk()) throw authErr();
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
+  let res, txt;
+  try {
+    res = await fetch(url, Object.assign({}, opt, { signal: ctl.signal, cache: 'no-store', headers: Object.assign({ Authorization: 'Bearer ' + (tok || cfg.tok) }, opt.body && !(opt.headers || {})['Content-Type'] ? { 'Content-Type': 'application/json' } : {}, opt.headers) }));
+    txt = await res.text();
+  } catch (e) { throw new Error(e.name === 'AbortError' ? 'A conexão demorou demais.' : 'Sem conexão com o Google agora.'); }
   finally { clearTimeout(tm); }
-  let j; try { j = await res.json(); } catch (e) { throw new Error('O Google respondeu algo inesperado. Confira o link da conexão.'); }
-  if (!j.ok) throw new Error(j.error || 'Erro no Google.');
-  return j.data;
+  if (res.status === 401) { if (cfg && !tok) { cfg.exp = 0; saveCfg().catch(() => {}); } throw authErr(); }
+  if (!res.ok) {
+    let m = ''; try { const j = JSON.parse(txt).error; m = JSON.stringify(j); } catch (e) {}
+    const er = new Error(/accessNotConfigured|SERVICE_DISABLED/.test(m) ? 'Falta ativar a ' + (/sheets/.test(url) ? 'Google Sheets API' : 'Google Drive API') + ' no projeto do app.'
+      : /storageQuota/i.test(m) ? 'Seu Google Drive está cheio. Libere espaço para continuar salvando.'
+      : 'O Google recusou o pedido (' + res.status + '). Tente de novo.');
+    er.status = res.status; throw er;
+  }
+  if (opt.raw) return txt;
+  return txt ? JSON.parse(txt) : {};
+}
+
+/* ---------- o arquivo de dados ---------- */
+const DOC_KEYS = ['entries', 'water', 'weights', 'fasts', 'fastCurrent', 'measures', 'profile', 'plan', 'insight', 'routines', 'reminders'];
+const emptyDoc = () => ({ v: 1, entries: [], water: {}, weights: [], fasts: [], fastCurrent: null, measures: [], profile: null, plan: null, insight: null, routines: [], reminders: { times: [] } });
+const docFromState = () => { const d = emptyDoc(); DOC_KEYS.forEach(k => { if (state[k] != null) d[k] = state[k]; }); d.entries = d.entries.map(e => Object.assign({}, e, { photos: [] })); return JSON.parse(JSON.stringify(d)); };
+function parseDoc(txt) {
+  let d; try { d = JSON.parse(txt); } catch (e) { throw new Error('O arquivo de dados no Drive está com problema. Nada foi alterado. No Drive, você pode voltar uma versão anterior dele.'); }
+  if (!d || !Array.isArray(d.entries)) throw new Error('O arquivo de dados no Drive está com problema. Nada foi alterado.');
+  if (d.v > 1) throw new Error('Seus dados foram salvos por uma versão mais nova do app. Feche e abra o app para atualizar.');
+  return Object.assign(emptyDoc(), d);
+}
+const upsert = (list, x) => { const i = list.findIndex(y => y.id === x.id); if (i < 0) list.push(x); else list[i] = x; };
+const without = (list, id) => list.filter(x => x.id !== id);
+/* aplica uma alteração feita no celular; repetir a mesma alteração não duplica nada */
+function applyOp(d, op) {
+  const [a, b] = op.args || [];
+  switch (op.fn) {
+    case 'saveEntry': { const e = Object.assign({}, a); delete e.dataStr; delete e.horaStr; e.photos = []; upsert(d.entries, e); break; }
+    case 'deleteEntry': d.entries = without(d.entries, b); break;
+    case 'setWater': d.water[a] = +b || 0; break;
+    case 'saveWeight': upsert(d.weights, { id: a.id, at: a.at, kg: a.kg }); if (d.profile && !d.weights.some(w => w.at > a.at)) d.profile.peso = a.kg; break;
+    case 'deleteWeight': d.weights = without(d.weights, a); break;
+    case 'saveMeasure': { const m = Object.assign({}, a); delete m.dataStr; upsert(d.measures, m); break; }
+    case 'deleteMeasure': d.measures = without(d.measures, (a && a.id) || a); break;
+    case 'startFast': d.fastCurrent = { start: a.start, goalH: a.goalH }; break;
+    case 'stopFast': { const c = d.fastCurrent; if (!c) break; if (a.end - c.start >= 18e5) upsert(d.fasts, { id: 'f' + c.start, start: c.start, end: a.end, goalH: c.goalH }); d.fastCurrent = null; break; }
+    case 'saveProfile': d.profile = a; break;
+    case 'saveInsight': d.insight = a; break;
+    case 'savePlan': d.plan = a; break;
+    case 'saveRoutines': d.routines = a || []; break;
+    case 'setReminders': d.reminders = { times: (a || []).map(r => ({ time: r.time, label: r.label })) }; break;
+    case 'importOld': mergeOld(d, a); break;
+    default: throw new Error('alteração desconhecida');
+  }
+}
+/* registros do app antigo: entra o que falta, sem passar por cima do que já existe aqui */
+function mergeOld(d, o) {
+  ['entries', 'weights', 'fasts', 'measures'].forEach(k => { const ids = new Set(d[k].map(x => x.id)); (o[k] || []).forEach(x => { if (x && x.id && !ids.has(x.id)) d[k].push(x); }); });
+  Object.keys(o.water || {}).forEach(k => { d.water[k] = Math.max(d.water[k] || 0, +o.water[k] || 0); });
+  ['profile', 'plan', 'insight', 'fastCurrent'].forEach(k => { if (!d[k] && o[k]) d[k] = o[k]; });
+  if (!d.routines.length && (o.routines || []).length) d.routines = o.routines;
+  if (!(d.reminders.times || []).length && o.reminders && (o.reminders.times || []).length) d.reminders = { times: o.reminders.times };
+}
+
+const FILE_FIELDS = 'id,trashed,md5Checksum,size,appProperties';
+async function findFile(papel) {
+  const q = "appProperties has { key='papel' and value='" + papel + "' } and trashed = false";
+  const r = await gfetch(DRIVE + '?' + new URLSearchParams({ q, orderBy: 'createdTime', pageSize: '5', fields: 'files(' + FILE_FIELDS + ')' }));
+  return (r.files || [])[0] || null;
+}
+async function fileMeta(id) {
+  if (!id) return null;
+  try { const f = await gfetch(DRIVE + '/' + id + '?fields=' + FILE_FIELDS); return f.trashed ? null : f; } catch (e) { if (e.status === 404) return null; throw e; }
+}
+const createFile = (name, mimeType, papel, parent) => gfetch(DRIVE + '?fields=' + FILE_FIELDS, { method: 'POST', body: JSON.stringify({ name, mimeType, parents: parent ? [parent] : undefined, appProperties: { papel } }) });
+async function ensure(prop, papel, name, mime, parent) {
+  let f = await fileMeta(cfg[prop]) || await findFile(papel);
+  if (!f) f = await createFile(name, mime, papel, parent);
+  cfg[prop] = f.id; return f;
+}
+const uploadDoc = (id, d) => gfetch(UPLOAD + '/' + id + '?uploadType=media&fields=md5Checksum', { method: 'PATCH', body: JSON.stringify(d) });
+
+/* a chave do Gemini viaja junto do arquivo num campo que só este app consegue ler (não aparece se você compartilhar a planilha) */
+const keyProps = k => { const o = {}; for (let i = 0; i < 4; i++) o['gk' + i] = k.slice(i * 100, i * 100 + 100) || null; return o; };
+async function syncKey(meta) {
+  if (cfg.keyDirty) { await gfetch(DRIVE + '/' + meta.id + '?fields=id', { method: 'PATCH', body: JSON.stringify({ appProperties: keyProps(cfg.gkey || '') }) }); cfg.keyDirty = false; }
+  else { const p = meta.appProperties || {}; const k = [0, 1, 2, 3].map(i => p['gk' + i] || '').join(''); if (k) cfg.gkey = k; }
+}
+
+async function cloudSync(ops) {
+  let meta = await fileMeta(cfg.fileId) || await findFile('dados');
+  const errors = []; let doc = null;
+  if (!meta) { // primeira vez nesta conta (ou o arquivo foi apagado): cria a partir do que está no celular
+    const folder = await ensure('folderId', 'pasta', FOLDER_NAME, 'application/vnd.google-apps.folder');
+    meta = await createFile(DATA_NAME, 'application/json', 'dados', folder.id);
+    cfg.fileId = meta.id; doc = docFromState();
+    const imp = ops.find(o => o.fn === 'importOld'); if (imp) applyOp(doc, imp);
+    cfg.md5 = (await uploadDoc(meta.id, doc)).md5Checksum; cfg.sheetDirty = true;
+  } else {
+    cfg.fileId = meta.id;
+    if (!ops.length && state.loaded && cfg.md5 && cfg.md5 === meta.md5Checksum) { await syncKey(meta); await saveCfg(); return { errors, all: null }; }
+    for (let t = 0; ; t++) {
+      const txt = await gfetch(DRIVE + '/' + meta.id + '?alt=media', { raw: true });
+      doc = txt.trim() ? parseDoc(txt) : docFromState();
+      if (!ops.length && txt.trim()) { cfg.md5 = meta.md5Checksum; break; }
+      errors.length = 0;
+      ops.forEach(op => { try { applyOp(doc, op); } catch (e) { errors.push({ qid: op.qid, fn: op.fn, error: errMsg(e) }); } });
+      const now = await fileMeta(meta.id); // outro celular salvou no meio do caminho? recomeça com a versão nova
+      if (now && now.md5Checksum !== meta.md5Checksum && t < 3) { meta = now; continue; }
+      cfg.md5 = (await uploadDoc(meta.id, doc)).md5Checksum; cfg.sheetDirty = true; break;
+    }
+  }
+  await syncKey(meta); await saveCfg();
+  const all = {}; DOC_KEYS.forEach(k => all[k] = doc[k]);
+  return { errors, all };
+}
+const infoNow = () => ({ sheetUrl: cfg && cfg.sheetId ? 'https://docs.google.com/spreadsheets/d/' + cfg.sheetId + '/edit' : '', folderUrl: cfg && cfg.folderId ? 'https://drive.google.com/drive/folders/' + cfg.folderId : '', hasKey: !!(cfg && cfg.gkey) });
+
+/* ---------- planilha para ler e compartilhar (espelho: o app escreve nela, mas não lê de volta) ---------- */
+let mirrorT = null, mirroring = false, mirrorErr = '';
+function mirrorSoon(ms = 4000) { if (!cfg || !cfg.sheetDirty) return; clearTimeout(mirrorT); mirrorT = setTimeout(mirror, ms); }
+const n1 = v => Math.round((+v || 0) * 10) / 10, blank = v => (v == null || v === 0 || Number.isNaN(v)) ? '' : v, sim = b => b ? 'Sim' : '';
+function sheetTabs(d) {
+  const desc = k => [...d[k]].sort((a, b) => (b.at || b.start) - (a.at || a.start)), of = t => desc('entries').filter(e => e.type === t);
+  const dias = {}; const dia = k => dias[k] || (dias[k] = { ref: 0, kcal: 0, p: 0, c: 0, g: 0, f: 0, agua: 0, ev: 0, tipos: [], min: 0 });
+  d.entries.forEach(e => { const x = dia(dayKey(e.at)); if (e.type === 'meal') { const t = mealTotals(e); x.ref++; ['kcal', 'p', 'c', 'g', 'f'].forEach(k => x[k] += t[k]); } else if (e.type === 'stool') { x.ev++; x.tipos.push(e.bristol); } else if (e.type === 'workout') x.min += +e.min || 0; });
+  Object.keys(d.water).forEach(k => { if (d.water[k]) dia(k).agua = d.water[k]; });
+  const br = k => k.split('-').reverse().join('/'), copo = (d.profile && d.profile.copoMl) || 250, plano = [];
+  ((d.plan || {}).dias || []).forEach(x => (x.refeicoes || []).forEach(m => {
+    const ing = (m.ingredientes || []).map(i => i.nome + (i.qtd != null ? ' (' + i.qtd + ' ' + (i.un || '') + ')' : '')).join(', ');
+    plano.push([x.dia, m.refeicao, m.prato, m.porcao || '', [ing ? 'Ingredientes: ' + ing : '', (m.passos && m.passos.length) ? m.passos.map((p, i) => (i + 1) + '. ' + p).join('\n') : (m.preparo || '')].filter(Boolean).join('\n'), Math.round(+m.kcal || 0), n1(m.proteina), n1(m.carboidratos), n1(m.gorduras)]);
+  }));
+  const lista = (d.plan || {}).listaSemana || (d.plan || {}).listaCompras || [];
+  if (lista.length) { plano.push(['']); plano.push(['Lista de compras da semana']); lista.forEach(i => plano.push(['', '', String(i)])); }
+  return [
+    { t: 'Resumo diário', cor: '#1C2620', head: ['Data', 'Refeições', 'Kcal', 'Proteína (g)', 'Carboidratos (g)', 'Gorduras (g)', 'Fibras (g)', 'Água (copos)', 'Evacuações', 'Tipos de Bristol', 'Treino (min)'],
+      rows: Object.keys(dias).sort().reverse().map(k => { const x = dias[k]; return [br(k), x.ref, Math.round(x.kcal), n1(x.p), n1(x.c), n1(x.g), n1(x.f), x.agua, x.ev, x.tipos.join(', '), x.min]; }) },
+    { t: 'Refeições', cor: '#2E6A4E', larg: { 3: 240, 4: 320, 11: 200 }, head: ['Data', 'Hora', 'Refeição', 'Resumo', 'Itens', 'Kcal', 'Proteína (g)', 'Carboidratos (g)', 'Gorduras (g)', 'Fibras (g)', 'Nota (1-10)', 'Observação'],
+      rows: of('meal').map(e => { const t = mealTotals(e); return [dataStr(e.at), hm(e.at), e.meal || '', e.resumo || '', (e.items || []).map(i => i.nome + (i.quantidade ? ' — ' + i.quantidade : '')).join('\n'), Math.round(t.kcal), n1(t.p), n1(t.c), n1(t.g), n1(t.f), blank(e.score), e.nota || '']; }) },
+    { t: 'Evacuações', cor: '#8A5A2B', head: ['Data', 'Hora', 'Bristol', 'Descrição', 'Cor', 'Dor', 'Urgência', 'Esforço', 'Sangue', 'Muco', 'Observação'],
+      rows: of('stool').map(e => [dataStr(e.at), hm(e.at), e.bristol, (BRISTOL[e.bristol] || {}).t || '', e.cor || '', DOR[e.dor || 0], sim(e.urgencia), sim(e.esforco), sim(e.sangue), sim(e.muco), e.nota || '']) },
+    { t: 'Água', cor: '#2F6FA8', head: ['Data', 'Copos', 'ml'], rows: Object.keys(d.water).filter(k => d.water[k]).sort().reverse().map(k => [br(k), d.water[k], d.water[k] * copo]) },
+    { t: 'Peso', cor: '#5E6B63', head: ['Data', 'Peso (kg)'], rows: desc('weights').map(w => [dataStr(w.at), w.kg]) },
+    { t: 'Medidas', cor: '#2E6A4E', larg: { 10: 220 }, head: ['Data'].concat(MEDIDAS.map(m => m.t), 'Observação'), rows: desc('measures').map(m => [dataStr(m.at)].concat(MEDIDAS.map(x => blank(m[x.k])), m.nota || '')) },
+    { t: 'Treinos', cor: '#6B4FA0', larg: { 3: 260 }, head: ['Data', 'Hora', 'Tipo', 'Treino', 'Duração (min)', 'Intensidade', 'Kcal (estimado)', 'Grupos', 'Séries', 'Volume (kg)', 'Observação'],
+      rows: of('workout').map(e => [dataStr(e.at), hm(e.at), e.tipo || '', [e.nome].concat((e.ex || []).map(x => x.nome + ': ' + (x.sets || []).map(s => (s.kg || 0) + 'kg×' + s.reps).join(', '))).filter(Boolean).join('\n'), +e.min || 0, e.intens || '', Math.round(+e.kcal || 0), (e.grupos || []).join(', '), blank(e.series), blank(e.volume), e.nota || '']) },
+    { t: 'Jejum', cor: '#5E6B63', head: ['Início', 'Fim', 'Horas', 'Meta (h)'], rows: desc('fasts').map(f => [dataStr(f.start) + ' ' + hm(f.start), dataStr(f.end) + ' ' + hm(f.end), n1((f.end - f.start) / 36e5), f.goalH]) },
+    { t: 'Plano alimentar', cor: '#2E6A4E', larg: { 2: 240, 4: 360 }, head: ['Dia', 'Refeição', 'Prato', 'Porção', 'Preparo', 'Kcal', 'Proteína (g)', 'Carboidratos (g)', 'Gorduras (g)'], rows: plano }
+  ];
+}
+async function mirror() {
+  if (mirroring || syncing || !cfg || !cfg.sheetDirty || !navigator.onLine || !tokenOk()) return;
+  mirroring = true;
+  const conta = cfg;
+  try {
+    const mark = cfg.md5, tabs = sheetTabs(docFromState());
+    const folder = await ensure('folderId', 'pasta', FOLDER_NAME, 'application/vnd.google-apps.folder');
+    const f = await ensure('sheetId', 'planilha', SHEET_NAME, 'application/vnd.google-apps.spreadsheet', folder.id), url = SHEETS + '/' + f.id;
+    let has = (await gfetch(url + '?fields=sheets.properties')).sheets.map(s => s.properties);
+    const falta = tabs.filter(t => !has.some(p => p.title === t.t));
+    if (falta.length) {
+      const sobra = has.length === 1 && !tabs.some(t => t.t === has[0].title) ? has[0].sheetId : null; // "Página1" vazia
+      await gfetch(url + ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: falta.map(t => ({ addSheet: { properties: { title: t.t, index: tabs.indexOf(t) } } })).concat(sobra != null ? [{ deleteSheet: { sheetId: sobra } }] : []) }) });
+      has = (await gfetch(url + '?fields=sheets.properties')).sheets.map(s => s.properties);
+    }
+    const rgb = c => ({ red: parseInt(c.slice(1, 3), 16) / 255, green: parseInt(c.slice(3, 5), 16) / 255, blue: parseInt(c.slice(5, 7), 16) / 255 }), reqs = [];
+    tabs.forEach(t => {
+      const p = has.find(x => x.title === t.t), id = p.sheetId, g = p.gridProperties || {}, nova = falta.includes(t);
+      if (nova || (g.rowCount || 0) < t.rows.length + 5) reqs.push({ updateSheetProperties: { properties: { sheetId: id, gridProperties: { rowCount: Math.max(1000, t.rows.length + 200), columnCount: Math.max(g.columnCount || 26, t.head.length), frozenRowCount: 1 } }, fields: 'gridProperties(rowCount,columnCount,frozenRowCount)' } });
+      if (!nova) return;
+      reqs.push({ repeatCell: { range: { sheetId: id }, cell: { userEnteredFormat: { wrapStrategy: 'WRAP', verticalAlignment: 'TOP' } }, fields: 'userEnteredFormat(wrapStrategy,verticalAlignment)' } });
+      reqs.push({ repeatCell: { range: { sheetId: id, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { backgroundColor: rgb(t.cor), textFormat: { bold: true, foregroundColor: rgb('#FFFFFF') } } }, fields: 'userEnteredFormat(backgroundColor,textFormat)' } });
+      Object.entries(t.larg || {}).forEach(([c, px]) => reqs.push({ updateDimensionProperties: { range: { sheetId: id, dimension: 'COLUMNS', startIndex: +c, endIndex: +c + 1 }, properties: { pixelSize: px }, fields: 'pixelSize' } }));
+    });
+    if (reqs.length) await gfetch(url + ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: reqs }) });
+    const cel = v => typeof v === 'string' && v.length > 45000 ? v.slice(0, 45000) + '… (continua no app)' : v;
+    await gfetch(url + '/values:batchClear', { method: 'POST', body: JSON.stringify({ ranges: tabs.map(t => "'" + t.t + "'") }) });
+    await gfetch(url + '/values:batchUpdate', { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: tabs.map(t => ({ range: "'" + t.t + "'!A1", values: [t.head].concat(t.rows.map(r => r.map(cel))) })) }) });
+    if (cfg !== conta) return;
+    if (cfg.md5 === mark) cfg.sheetDirty = false;
+    mirrorErr = ''; await saveCfg(); const antes = state.info.sheetUrl; state.info = infoNow(); persistSoon(); if (!antes && state.tab === 'diario') render();
+  } catch (e) { if (!e.auth) mirrorErr = errMsg(e); }
+  finally { mirroring = false; if (!mirrorErr) mirrorSoon(8000); }
+}
+
+/* ---------- Gemini (com a chave de cada pessoa, direto do celular) ---------- */
+const GEM = 'https://generativelanguage.googleapis.com/';
+// Ordem de tentativa. Se o Google desligar um modelo, o app pula para o próximo sozinho.
+const GEMINI_MODELS = ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.5-flash'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function gemFetch(url, opt, ms = 240000) {
+  if (!navigator.onLine) throw new Error('Sem internet agora.');
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms);
+  try { const res = await fetch(url, Object.assign({ signal: ctl.signal }, opt)); return { code: res.status, body: await res.text(), headers: res.headers }; }
+  catch (e) { throw new Error(e.name === 'AbortError' ? 'A IA demorou demais para responder. Tente de novo.' : 'Sem conexão com a IA agora.'); }
+  finally { clearTimeout(tm); }
+}
+async function callGemini(key, prompt, images) {
+  const parts = [{ text: prompt }];
+  (images || []).forEach(im => {
+    if (im && typeof im === 'object' && im.uri) parts.push({ file_data: { mime_type: String(im.mime || 'application/pdf'), file_uri: im.uri } });
+    else if (im && typeof im === 'object') parts.push({ inline_data: { mime_type: String(im.mime || 'application/pdf'), data: im.data } });
+    else parts.push({ inline_data: { mime_type: 'image/jpeg', data: im } });
+  });
+  const payload = JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.3, maxOutputTokens: 65536 } });
+  const saved = GEMINI_MODELS.includes(ls.get('modelo')) ? ls.get('modelo') : null;
+  const models = saved ? [saved].concat(GEMINI_MODELS.filter(m => m !== saved)) : GEMINI_MODELS;
+  let lastErr = '', limite = false, sobrecarga = false;
+  for (const m of models) {
+    let r;
+    for (let t = 0; t < 2; t++) { r = await gemFetch(GEM + 'v1beta/models/' + m + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: payload }); if (r.code !== 500 && r.code !== 503) break; await sleep(1500); }
+    if (r.code === 404) { lastErr = m + ' indisponível'; continue; }
+    if (r.code === 429) { limite = true; continue; } // cada modelo tem seu próprio limite grátis
+    if (r.code === 500 || r.code === 503) { sobrecarga = true; continue; }
+    if (r.code === 400 || r.code === 401 || r.code === 403) {
+      if (r.code === 401 || /API key|API_KEY|PERMISSION_DENIED.*key|key.*(invalid|expired)/i.test(r.body)) throw new Error('A chave do Gemini não funcionou. Confira se copiou inteira ou crie uma nova no Google AI Studio.');
+      if (/not found|not supported|no longer available|deprecated|is not available|restricted/i.test(r.body)) { lastErr = m + ' indisponível'; continue; }
+      let msg = ''; try { msg = JSON.parse(r.body).error.message; } catch (e) {}
+      throw new Error('O Gemini recusou o pedido (' + r.code + ')' + (msg ? ': ' + msg.slice(0, 160) : '.'));
+    }
+    if (r.code >= 300) { lastErr = 'erro ' + r.code; continue; }
+    ls.set('modelo', m);
+    const data = JSON.parse(r.body), cand = (data.candidates || [])[0] || {};
+    const text = ((cand.content || {}).parts || []).filter(p => !p.thought).map(p => p.text || '').join('').replace(/^```(?:json)?\s*|\s*```$/g, '');
+    try { return JSON.parse(text); } catch (e) {}
+    const a = text.indexOf('{'), b = text.lastIndexOf('}');
+    if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch (e) {} }
+    if (cand.finishReason === 'MAX_TOKENS') throw new Error('A resposta da IA ficou grande demais e veio cortada. Tente de novo.');
+    if (cand.finishReason === 'SAFETY' || (data.promptFeedback && data.promptFeedback.blockReason)) throw new Error('O Gemini bloqueou esse pedido. Tente reformular.');
+    throw new Error('A IA respondeu num formato inesperado. Tente de novo.');
+  }
+  if (limite) throw new Error('Limite gratuito do Gemini atingido por agora. Tente daqui a pouco.');
+  if (sobrecarga) throw new Error('O Gemini está sobrecarregado agora. Tente de novo em alguns minutos.');
+  throw new Error('Não consegui falar com o Gemini (' + lastErr + ').');
+}
+/* arquivo grande (PDF da dieta): vai para o Google uma vez e é reaproveitado por até 48 h */
+async function uploadToGemini(key, { data, mime, name }) {
+  const bin = atob(data), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const meta = JSON.stringify({ file: { display_name: String(name || 'arquivo').slice(0, 100) } }), k = { 'x-goog-api-key': key };
+  const bd = 'prato' + Date.now();
+  const r = await gemFetch(GEM + 'upload/v1beta/files', { method: 'POST', headers: Object.assign({ 'X-Goog-Upload-Protocol': 'multipart', 'Content-Type': 'multipart/related; boundary=' + bd }, k),
+    body: new Blob(['--' + bd + '\r\nContent-Type: application/json; charset=utf-8\r\n\r\n' + meta + '\r\n--' + bd + '\r\nContent-Type: ' + mime + '\r\n\r\n', bytes, '\r\n--' + bd + '--\r\n']) });
+  if (r.code >= 300) throw new Error('Não consegui enviar o arquivo para o Gemini (' + r.code + ').');
+  let f = JSON.parse(r.body).file || {};
+  for (let i = 0; i < 20 && f.state === 'PROCESSING'; i++) { await sleep(2000); const g = await gemFetch(GEM + 'v1beta/' + f.name, { headers: k }); if (g.code < 300) f = JSON.parse(g.body); }
+  if (f.state === 'FAILED' || !f.uri) throw new Error('O Gemini não conseguiu abrir esse arquivo.');
+  return { uri: f.uri, mime: f.mimeType || mime };
+}
+function needKey() { if (!cfg || !cfg.gkey) throw new Error('A IA não está ligada. Cole sua chave nas configurações.'); return cfg.gkey; }
+async function setKey(k) {
+  await callGemini(k, 'Responda apenas com o JSON {"ok": true}', []);
+  cfg.gkey = k; cfg.keyDirty = true; await saveCfg(); syncSoon(300);
+}
+
+/* ---------- trazer os registros do app antigo (Apps Script) ---------- */
+function oldDb() { // lê o app antigo instalado neste mesmo navegador, sem criar nem mudar nada nele
+  return new Promise(res => {
+    let r; try { r = indexedDB.open('prato-intestino'); } catch (e) { return res(null); }
+    r.onupgradeneeded = () => { r.transaction.abort(); }; // não existe: cancela para não criar um banco vazio
+    r.onerror = ev => { ev.preventDefault && ev.preventDefault(); res(null); };
+    r.onsuccess = () => { const db = r.result; try { const s = db.transaction('kv').objectStore('kv'), a = s.get('cfg'), b = s.get('outbox'); b.onsuccess = () => { db.close(); res(a.result && a.result.url ? { url: a.result.url, token: a.result.token, outbox: b.result || [] } : null); }; b.onerror = () => { db.close(); res(null); }; } catch (e) { db.close(); res(null); } };
+  });
+}
+async function importOld(src) {
+  let j;
+  try { const res = await fetch(src.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: src.token, tz: TZ, action: 'getAll' }) }); j = await res.json(); }
+  catch (e) { throw new Error('Não consegui falar com o app antigo. Confira o link e a internet.'); }
+  if (!j.ok) throw new Error(j.error || 'O app antigo não respondeu.');
+  const d = emptyDoc(); mergeOld(d, j.data);
+  (src.outbox || []).forEach(op => { try { applyOp(d, op); } catch (e) {} }); // o que o app antigo ainda não tinha enviado
+  d.entries.forEach(e => { e.photos = []; });
+  const antes = state.entries.length; mergeOld(state, d); state.entries.sort((a, b) => b.at - a.at);
+  outbox.push({ qid: uid(), fn: 'importOld', args: [JSON.parse(JSON.stringify(d))], ckey: null });
+  state.loaded = true; await persistNow(); render(); syncSoon(200);
+  return state.entries.length - antes;
+}
+async function openImport(depois) {
+  const old = await oldDb();
+  const url = h('input', { type: 'text', id: 'im-url', placeholder: 'https://script.google.com/macros/s/…/exec', autocomplete: 'off' });
+  const tok = h('input', { type: 'password', id: 'im-token', placeholder: 'Cole a chave de acesso', autocomplete: 'off' });
+  let feito = false; const fim = () => { if (feito) return; feito = true; if (depois) depois(); };
+  const go = h('button', { class: 'btn primary', onclick: async () => {
+    const src = old || { url: url.value.trim(), token: tok.value.trim() };
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(src.url)) { toast('O link precisa terminar em /exec'); return; }
+    go.disabled = true; go.textContent = 'Trazendo…';
+    try { const n = await importOld(src); toast(n ? n + ' registros trazidos do app antigo' : 'Tudo já estava aqui'); s.close(); fim(); }
+    catch (e) { toast(errMsg(e)); go.disabled = false; go.textContent = 'Tentar de novo'; }
+  } }, 'Trazer registros');
+  const s = openSheet('Trazer do app antigo', h('div', { style: 'display:flex;flex-direction:column;gap:14px' },
+    h('p', { style: 'margin:0' }, old ? 'Encontrei o seu app antigo neste celular. Quer trazer refeições, evacuações, medidas, treinos, plano e metas para cá?' : 'Cole as duas informações que você usava para conectar o app antigo.'),
+    old ? null : h('label', { class: 'f', for: 'im-url' }, 'Link do app da Web', url), old ? null : h('label', { class: 'f', for: 'im-token' }, 'Chave de acesso', tok),
+    h('p', { class: 'muted small', style: 'margin:0' }, 'É uma cópia: o app antigo e a planilha dele continuam como estão.')),
+    [h('button', { class: 'btn ghost', onclick: () => { s.close(); fim(); } }, 'Agora não'), go], fim);
+}
+
+/* ---------- tela de entrada ---------- */
+function renderLogin(v) {
+  v.append(h('div', { class: 'card', style: 'display:flex;flex-direction:column;gap:14px;padding:22px 18px;margin-top:8vh' },
+    h('img', { src: 'icon-192.png', alt: '', width: 72, height: 72, style: 'border-radius:18px' }),
+    h('h2', { style: 'font-size:24px' }, 'Seu diário de alimentação e intestino'),
+    h('p', { class: 'muted', style: 'margin:0' }, 'Entre com a sua conta Google para começar. Seus registros ficam guardados no seu próprio Google Drive.'),
+    h('button', { class: 'btn primary block', id: 'entrar', onclick: () => login() }, 'Entrar com Google'),
+    inAppBrowser() ? h('p', { class: 'small', style: 'margin:0;color:var(--warn)' }, 'Você abriu o link dentro de outro aplicativo, e o Google não deixa entrar por aqui. Toque no menu e escolha abrir no navegador (Chrome ou Safari).') : null,
+    CLIENT_ID ? null : h('p', { class: 'small', style: 'margin:0;color:var(--warn)' }, 'Falta colocar o código de login do Google no arquivo config.js.'),
+    h('p', { class: 'muted small', style: 'margin:0' }, 'O app só enxerga os arquivos que ele mesmo cria no seu Drive, e nada do resto. ', h('a', { href: 'privacidade.html' }, 'Política de privacidade'))));
+}
+async function reallyOnline() { // evita abrir a página do Google sem internet de verdade
+  if (!navigator.onLine) return false;
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
+  try { await fetch('https://www.googleapis.com/generate_204', { mode: 'no-cors', cache: 'no-store', signal: c.signal }); return true; } catch (e) { return false; } finally { clearTimeout(t); }
+}
+/* ao abrir o app com algo para enviar (ou há mais de 6 h sem sincronizar), renova a entrada sozinho */
+async function autoRenew() {
+  if (tokenOk() || !cfg || !CLIENT_ID || inAppBrowser()) return;
+  if (!outbox.length && !cfg.keyDirty && Date.now() - (cfg.lastSync || 0) < 6 * 36e5) return;
+  if (Date.now() - (+ls.get('tentou') || 0) < 30 * 60000) return;
+  if (!await reallyOnline()) return;
+  if ($('#sheet-root').childElementCount) return; // a pessoa já começou a registrar algo
+  ls.set('tentou', String(Date.now())); login({ silent: true });
+}
+function openLogout() {
+  const n = outbox.length;
+  const s = openSheet('Sair da conta?', h('div', { style: 'display:flex;flex-direction:column;gap:12px' },
+    h('p', { style: 'margin:0' }, 'Os registros saem deste celular, mas continuam no Drive de ' + cfg.email + '. É só entrar de novo para ver tudo.'),
+    n ? h('p', { class: 'small', style: 'margin:0;color:var(--warn)' }, 'Atenção: ' + n + (n > 1 ? ' registros ainda não foram enviados e seriam perdidos. Sincronize antes.' : ' registro ainda não foi enviado e seria perdido. Sincronize antes.')) : null),
+    [h('button', { class: 'btn ghost', onclick: () => s.close() }, 'Cancelar'), h('button', { class: 'btn danger', onclick: async () => { await wipeLocal(); s.close(); render(); updateSyncPill(); setBanner(''); } }, n ? 'Sair mesmo assim' : 'Sair')]);
+}
+/* aviso na Agenda sem pedir permissão: abre o evento pronto e a pessoa só toca em Salvar */
+function calLink(text, at, daily) {
+  const f = ms => { const d = new Date(ms); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00'; };
+  const q = new URLSearchParams({ action: 'TEMPLATE', text, dates: f(at) + '/' + f(at + 9e5) }); if (TZ) q.set('ctz', TZ); if (daily) q.set('recur', 'RRULE:FREQ=DAILY');
+  return 'https://calendar.google.com/calendar/render?' + q;
 }
 const QUEUED = new Set(['saveMeasure','deleteMeasure','saveRoutines','saveEntry','deleteEntry','setWater','saveWeight','deleteWeight','startFast','stopFast','saveProfile','saveInsight','savePlan','setReminders']);
 const COALESCE = { setWater: a => 'w:' + a[0], saveProfile: () => 'p', saveInsight: () => 'i', savePlan: () => 'pl', setReminders: () => 'r', saveRoutines: () => 'rt' };
@@ -359,7 +753,7 @@ function localResult(fn, args) {
     case 'saveWeight': a.id = a.id || uid(); return { id: a.id, at: a.at, kg: a.kg };
     case 'saveMeasure': { a.id = a.id || uid(); const c = JSON.parse(JSON.stringify(a)); delete c.dataStr; return c; }
     case 'startFast': return { start: a.start, goalH: a.goalH };
-    case 'stopFast': { const cur = state.fastCurrent || { start: a.end, goalH: goals().jejum }; return { id: uid(), start: cur.start, end: a.end, goalH: cur.goalH }; }
+    case 'stopFast': { const cur = state.fastCurrent || { start: a.end, goalH: goals().jejum }; return { id: 'f' + cur.start, start: cur.start, end: a.end, goalH: cur.goalH }; }
     case 'saveProfile': return JSON.parse(JSON.stringify(a));
     case 'setReminders': return { times: (a || []).map(r => ({ time: r.time, label: r.label })) };
     default: return true;
@@ -374,34 +768,38 @@ async function run(fn, ...args) {
     persistSoon(); updateSyncPill(); syncSoon();
     return res;
   }
-  if (fn === 'askGemini') return api('askGemini', { prompt: args[0], images: args[1] || [] }, 150000);
-  if (fn === 'setKey') return api('setKey', { key: args[0] });
-  if (fn === 'getAll') return api('getAll', {});
+  if (fn === 'askGemini') return callGemini(needKey(), args[0], args[1] || []);
+  if (fn === 'uploadFile') return uploadToGemini(needKey(), args[0]);
+  if (fn === 'setKey') return setKey(args[0]);
   throw new Error('Ação desconhecida');
 }
 const DATA_KEYS = ['measures','routines','workoutCurrent','entries','water','weights','fasts','fastCurrent','profile','plan','insight','reminders','info'];
 let persistT = null;
 function persistSoon() {
   clearTimeout(persistT);
-  persistT = setTimeout(() => {
-    const d = {}; DATA_KEYS.forEach(k => d[k] = state[k]);
-    idb.set('data', d).catch(() => {}); idb.set('outbox', outbox).catch(() => {});
-  }, 250);
+  persistT = setTimeout(() => { persistNow().catch(() => {}); }, 250);
+}
+async function persistNow() {
+  clearTimeout(persistT); if (!cfg) return;
+  const d = {}; DATA_KEYS.forEach(k => d[k] = state[k]);
+  await Promise.all([idb.set('outbox', outbox), idb.set('data', d)]);
 }
 let syncT = null;
 function syncSoon(ms = 1500) { clearTimeout(syncT); syncT = setTimeout(sync, ms); }
 async function sync() {
   if (syncing || !cfg) return;
-  if (!navigator.onLine) { updateSyncPill(); return; }
-  syncing = true; updateSyncPill();
+  if (!navigator.onLine || !tokenOk()) { updateSyncPill(); banner(); if (!state.loaded) { state.loaded = true; render(); } return; }
+  syncing = true; updateSyncPill(); const conta = cfg;
   const first = !state.loaded;
   try {
     const ops = outbox.slice();
-    const r = await api('sync', { ops });
+    const r = await cloudSync(ops);
+    if (cfg !== conta) return; // saiu ou trocou de conta no meio
     const sent = new Set(ops.map(o => o.qid));
     outbox = outbox.filter(o => !sent.has(o.qid));
     (r.errors || []).forEach(er => toast('Não consegui gravar um registro no Drive: ' + er.error));
-    if (!outbox.length) {
+    if (outbox.length && r.all) cfg.md5 = ''; // ainda falta enviar algo: baixa tudo na próxima
+    if (!outbox.length && r.all) {
       const reacoes = {}; state.entries.forEach(e => { if (e.reacao) reacoes[e.id] = e.reacao; });
       const localPlan = state.plan;
       Object.assign(state, r.all, { loaded: true });
@@ -410,16 +808,17 @@ async function sync() {
       state.entries.forEach(e => { if (reacoes[e.id]) e.reacao = reacoes[e.id]; });
       state.entries.sort((a, b) => b.at - a.at);
     }
-    syncErr = ''; lastSync = Date.now();
+    state.info = infoNow(); state.loaded = true;
+    syncErr = ''; lastSync = cfg.lastSync = Date.now(); saveCfg().catch(() => {}); mirrorSoon();
     persistSoon(); banner(); render();
-    if (first && !state.profile) openOnboarding();
+    if (!state.profile && !$('#sheet-root').childElementCount) welcome();
     processPending();
   } catch (e) {
-    syncErr = errMsg(e);
+    syncErr = e.auth ? '' : errMsg(e); banner();
     if (first && !state.loaded) { state.loaded = true; render(); }
   } finally {
     syncing = false; updateSyncPill();
-    if (outbox.length && navigator.onLine && !syncErr) syncSoon(3000);
+    if (outbox.length && navigator.onLine && !syncErr && tokenOk()) syncSoon(3000);
   }
 }
 function updateSyncPill() {
@@ -428,6 +827,7 @@ function updateSyncPill() {
   if (!cfg) { cls = 'off'; txt = 'Não conectado'; }
   else if (syncing) { cls = 'wait'; txt = 'Sincronizando…'; }
   else if (!navigator.onLine) { cls = 'off'; txt = outbox.length ? 'Offline · ' + outbox.length + ' pendente' + (outbox.length > 1 ? 's' : '') : 'Offline'; }
+  else if (!tokenOk()) { cls = outbox.length ? 'wait' : 'ok'; txt = outbox.length ? 'Renovar · ' + outbox.length + ' pendente' + (outbox.length > 1 ? 's' : '') : 'Salvo'; }
   else if (syncErr) { cls = 'off'; txt = 'Erro ao sincronizar'; }
   else if (outbox.length) { cls = 'wait'; txt = outbox.length + ' pendente' + (outbox.length > 1 ? 's' : ''); }
   p.className = 'syncpill ' + cls; p.querySelector('span').textContent = txt;
@@ -435,7 +835,7 @@ function updateSyncPill() {
 window.addEventListener('online', () => { updateSyncPill(); syncSoon(500); });
 window.addEventListener('offline', updateSyncPill);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastSync > 60000) syncSoon(300); });
-setInterval(() => { if (outbox.length) syncSoon(100); }, 60000);
+setInterval(() => { if (outbox.length || (cfg && cfg.keyDirty)) syncSoon(100); else mirrorSoon(100); updateSyncPill(); banner(); }, 60000);
 
 /* refeições registradas sem internet: a IA calcula quando a conexão voltar */
 let pendingBusy = false;
@@ -560,21 +960,32 @@ function petStats(){
 /* ================= carregamento ================= */
 async function boot(){
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+  const back = readReturn();
   try { cfg = await idb.get('cfg') || null; outbox = await idb.get('outbox') || []; const d = await idb.get('data');
-    if (d) { Object.assign(state, d, {loaded:true}); state.entries.sort((a,b)=>b.at-a.at); } } catch(e){}
-  if (!cfg) { state.loaded = true; render(); updateSyncPill(); openConnect(true); return; }
+    if (d && cfg) { Object.assign(state, d, {loaded:true}); state.entries.sort((a,b)=>b.at-a.at); } } catch(e){}
+  if (cfg) { lastSync = cfg.lastSync || 0; state.info = infoNow(); }
   render(); banner(); updateSyncPill();
-  if (state.loaded && !state.profile) openOnboarding();
-  sync();
+  if (back) { await acceptLogin(back); if (cfg) state.info = infoNow(); render(); banner(); updateSyncPill(); }
+  if (!cfg) return;
+  if (tokenOk()) sync(); else { if (state.loaded && !state.profile) welcome(); autoRenew(); }
+}
+async function welcome(){ // primeira vez: oferece trazer o app antigo, se ele estiver neste celular
+  if (!cfg.viuImport) { cfg.viuImport = true; saveCfg().catch(()=>{}); if (await oldDb()) { openImport(()=>{ if (!state.profile) openOnboarding(); }); return; } }
+  openOnboarding();
 }
 function setBanner(msg, action){ const b=$('#banner'); b.hidden=!msg; b.replaceChildren(); if (msg){ b.append(msg+' '); if (action) b.append(h('button',{onclick:action.fn},action.t)); } }
-function banner(){ if (!cfg) setBanner('O app ainda não está ligado à sua conta Google.', {t:'Conectar', fn:()=>openConnect()}); else if (state.info && state.info.hasKey === false) setBanner('A IA ainda não está ligada.', {t:'Colar chave do Gemini', fn:openSettings}); else if (!state.info || !state.info.hasKey) setBanner('A IA ainda não está ligada.', {t:'Colar chave do Gemini', fn:openSettings}); else setBanner(''); }
+function banner(){
+  if (!cfg) setBanner('');
+  else if (!tokenOk() && outbox.length && navigator.onLine) setBanner('Seus registros estão salvos no celular. Para enviar ao Drive,', {t:'renove a entrada', fn:()=>login()});
+  else if (!cfg.gkey) setBanner('A IA ainda não está ligada.', {t:'Colar chave do Gemini', fn:openSettings});
+  else setBanner('');
+}
 
 /* ================= navegação ================= */
 document.querySelectorAll('.nav [data-tab]').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.tab; render(); window.scrollTo(0,0); });
 $('#plus').onclick = openAddMenu;
 $('#gear').onclick = openSettings;
-$('#syncpill').onclick = () => { if (!cfg) openConnect(); else { syncErr=''; if (!navigator.onLine) toast('Sem internet agora. Os registros ficam guardados no celular.'); sync(); } };
+$('#syncpill').onclick = () => { if (!cfg) login(); else if (navigator.onLine && !tokenOk()) login(); else { syncErr=''; if (!navigator.onLine) toast('Sem internet agora. Os registros ficam guardados no celular.'); sync(); } };
 $('#today-label').textContent = new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
 const TITLES = {hoje:'Prato & Intestino', graficos:'Seu progresso', medidas:'Medidas', plano:'Plano da semana', diario:'Diário'};
 function render(){
@@ -582,6 +993,8 @@ function render(){
   $('#page-title').textContent = TITLES[state.tab];
   const v = $('#view'); v.replaceChildren();
   persistSoon();
+  document.body.classList.toggle('fora', !cfg);
+  if (!cfg){ $('#page-title').textContent = TITLES.hoje; renderLogin(v); return; }
   if (!state.loaded){ v.append(h('p',{class:'muted'},'Buscando seus registros no Drive…')); return; }
   ({hoje:renderToday, graficos:renderCharts, medidas:renderMedidas, plano:renderPlan, diario:renderDiary})[state.tab](v);
 }
@@ -644,15 +1057,16 @@ function fastCard(){
     big.textContent = hh+'h '+pad(mm)+'min'; bar.style.width = Math.min(100, el/36/f.goalH)+'%';
     const end = f.start+f.goalH*36e5; sub.textContent = Date.now()<end ? 'Termina às '+hm(end)+(dayKey(end)!==dayKey(Date.now())?' de amanhã':'')+' · meta '+f.goalH+'h' : 'Meta de '+f.goalH+'h alcançada!'; };
   tick(); fastTick = setInterval(tick, 30000);
-  card.append(h('div',{class:'card-head'}, h('h3',{},'Jejum em andamento'), h('span',{class:'muted small'},'desde '+hm(f.start))), big, h('div',{class:'fastbar'},bar), sub,
+  fill(card, h('div',{class:'card-head'}, h('h3',{},'Jejum em andamento'), h('span',{class:'muted small'},'desde '+hm(f.start))), big, h('div',{class:'fastbar'},bar), sub,
+    Date.now() < f.start+f.goalH*36e5 && P().avisoJejum!==false ? h('a',{class:'btn ghost block',style:'margin-top:10px',href:calLink('Fim do jejum ('+f.goalH+'h)', f.start+f.goalH*36e5),target:'_blank',rel:'noopener'},'Criar aviso na Agenda') : null,
     h('button',{class:'btn primary block',style:'margin-top:10px',onclick:stopFast},'Encerrar jejum'));
   return card;
 }
 async function startFast(){
   const g = goals();
-  const f = {start:Date.now(), goalH:g.jejum, notify: P().avisoJejum!==false};
+  const f = {start:Date.now(), goalH:g.jejum};
   state.fastCurrent = f; render();
-  try { state.fastCurrent = await run('startFast', f); render(); toast(f.notify?'Jejum iniciado. Vou te avisar no Google Agenda.':'Jejum iniciado'); }
+  try { state.fastCurrent = await run('startFast', f); render(); toast('Jejum iniciado'); }
   catch(e){ state.fastCurrent=null; render(); toast(errMsg(e)); }
 }
 async function stopFast(){
@@ -1033,12 +1447,12 @@ function workoutEntryCard(e, onclick){
 }
 
 /* ================= painel ================= */
-function openSheet(title, body, foot){
+function openSheet(title, body, foot, onClose){
   const root = $('#sheet-root'); root.replaceChildren();
   const close = () => { root.replaceChildren(); document.body.style.overflow=''; };
-  root.append(h('div',{class:'sheet-bg',onclick:close}), h('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-label':title},
+  root.append(h('div',{class:'sheet-bg',onclick:()=>{ close(); if (onClose) onClose(); }}), h('div',{class:'sheet',role:'dialog','aria-modal':'true','aria-label':title},
     h('div',{class:'inner'},
-      h('div',{class:'sheet-head'}, h('h3',{},title), h('button',{class:'x','aria-label':'Fechar',onclick:close},'×')),
+      h('div',{class:'sheet-head'}, h('h3',{},title), h('button',{class:'x','aria-label':'Fechar',onclick:()=>{ close(); if (onClose) onClose(); }},'×')),
       h('div',{class:'sheet-body'}, body),
       foot ? h('div',{class:'sheet-foot'}, foot) : null)));
   document.body.style.overflow='hidden';
@@ -1786,7 +2200,7 @@ function savePlanNow(){
   const plan = state.plan; if (!plan) return;
   plan.rev = Date.now();
   if (plan.dias && plan.sel){ const {items} = shoppingList(plan); plan.listaSemana = items.map(i=>i.nome+' — '+i.txt); }
-  persistSoon(); run('savePlan', plan).catch(()=>toast('Não consegui salvar o plano na planilha.'));
+  persistSoon(); run('savePlan', plan).catch(()=>toast('Não consegui salvar o plano.'));
 }
 /* IA completa ingredientes de pratos que vieram sem lista (em lotes, para não demorar demais) */
 async function fillIngredients(list, onStep){
@@ -2120,7 +2534,7 @@ function renderPlan(v){
       // envia o PDF ao Google uma vez só (aguenta arquivos grandes e é reaproveitado nas próximas etapas)
       step('Enviando o PDF para a IA…');
       let doc;
-      try { doc = await api('uploadFile', {data:b64, mime:'application/pdf', name:file.name}, 240000); }
+      try { doc = await run('uploadFile', {data:b64, mime:'application/pdf', name:file.name}); }
       catch(e){ if (file.size > 14*1024*1024) throw e; doc = {mime:'application/pdf', data:b64}; } // PDF pequeno: manda junto no pedido
       step('Lendo o cardápio… (pode levar 1 a 2 minutos)');
       const prompt = 'O PDF anexado é uma dieta (plano alimentar) feita por uma nutricionista. Transcreva o CARDÁPIO fielmente para o JSON abaixo, em português do Brasil.\n'+
@@ -2310,7 +2724,7 @@ function renderShoppingList(v, plan){
 /* ================= DIÁRIO ================= */
 function renderDiary(v){
   v.append(h('div',{class:'card',style:'display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap'},
-    h('div',{style:'min-width:0;flex:1 1 200px'}, h('h3',{},'Sua planilha no Drive'), h('p',{class:'muted small',style:'margin:4px 0 0'},'Tem um resumo por dia pronto para compartilhar. Abra e toque em Compartilhar.')),
+    h('div',{style:'min-width:0;flex:1 1 200px'}, h('h3',{},'Sua planilha no Drive'), h('p',{class:'muted small',style:'margin:4px 0 0'},'Tem um resumo por dia pronto para compartilhar. Abra e toque em Compartilhar. Para corrigir um registro, mude aqui no app: o que for editado na planilha é substituído.')),
     state.info.sheetUrl ? h('a',{class:'btn primary',href:state.info.sheetUrl,target:'_blank',rel:'noopener'},'Abrir planilha') : null));
   if (!state.entries.length){ v.append(h('div',{class:'empty'}, h('b',{},'Seu diário está vazio'), h('span',{class:'muted'},'Toque no + para fazer o primeiro registro.'))); return; }
   const byDay = {}; state.entries.forEach(e=>{ (byDay[dayKey(e.at)] = byDay[dayKey(e.at)] || []).push(e); });
@@ -2384,7 +2798,7 @@ function openSettings(){
   }},'Salvar chave');
   const copo = h('input',{type:'number',id:'st-copo',value:p.copoMl,min:'50',max:'1000',step:'50'});
   const jej = h('input',{type:'number',id:'st-jejum',value:p.jejumH,min:'8',max:'48'});
-  const aviso = h('button',{class:'pill','aria-pressed':String(p.avisoJejum!==false),onclick:()=>{p.avisoJejum = !(p.avisoJejum!==false); aviso.setAttribute('aria-pressed',String(p.avisoJejum));}},'Avisar no Google Agenda quando o jejum terminar');
+  const aviso = h('button',{class:'pill','aria-pressed':String(p.avisoJejum!==false),onclick:()=>{p.avisoJejum = !(p.avisoJejum!==false); aviso.setAttribute('aria-pressed',String(p.avisoJejum));}},'Mostrar o botão de aviso na Agenda durante o jejum');
   const saveOpts = h('button',{class:'btn ghost block',onclick:async()=>{
     p.copoMl = +copo.value||250; p.jejumH = +jej.value||16;
     try { state.profile = await run('saveProfile', Object.assign({}, state.profile||{}, p)); render(); toast('Preferências salvas'); } catch(e){ toast(errMsg(e)); }
@@ -2398,53 +2812,37 @@ function openSettings(){
     h('button',{class:'chip',style:'align-self:flex-start',onclick:()=>{rems.push({time:'12:00',label:'Registrar refeição no Prato & Intestino'});drawRem();}},'+ adicionar horário'));
   if (!rems.length) rems.push({time:'08:30',label:'Registrar café da manhã'},{time:'13:00',label:'Registrar almoço'},{time:'20:00',label:'Registrar jantar e água'});
   drawRem();
+  const calBox = h('div',{style:'display:flex;flex-direction:column;gap:8px'});
+  const drawCal = () => calBox.replaceChildren(...(state.reminders.times||[]).map(r=>{ const [hh,mm]=r.time.split(':').map(Number); const d=new Date(); d.setHours(hh,mm,0,0); if (d<Date.now()) d.setDate(d.getDate()+1);
+    return h('a',{class:'btn ghost block',href:calLink(r.label,d.getTime(),true),target:'_blank',rel:'noopener'},'Adicionar '+r.time+' à Agenda'); }));
+  drawCal();
   const saveRem = h('button',{class:'btn ghost block',onclick:async()=>{
-    saveRem.disabled = true; saveRem.textContent='Criando no Google Agenda…';
+    saveRem.disabled = true; saveRem.textContent='Salvando…';
     const list = rems.filter(r=>/^\d\d:\d\d$/.test(r.time)).map(r=>{ const [hh,mm]=r.time.split(':').map(Number); const d=new Date(); d.setHours(hh,mm,0,0); if (d.getTime()<Date.now()) d.setDate(d.getDate()+1); return {time:r.time, label:r.label||'Registrar no Prato & Intestino', first:d.getTime()}; });
-    try { state.reminders = await run('setReminders', list); toast(list.length ? 'Lembretes criados no Google Agenda' : 'Lembretes removidos'); }
+    try { state.reminders = await run('setReminders', list); toast(list.length ? 'Horários salvos. Agora adicione cada um à Agenda.' : 'Lista de lembretes apagada'); drawCal(); }
     catch(e){ toast(errMsg(e)); }
     saveRem.disabled = false; saveRem.textContent='Salvar lembretes';
   }},'Salvar lembretes');
   const body = h('div',{style:'display:flex;flex-direction:column;gap:18px'},
     h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:10px'}, h('h3',{},'IA (Gemini)'),
-      h('ol',{style:'margin:0;padding-left:20px;font-size:14px'}, h('li',{},'Abra ', h('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'aistudio.google.com/apikey'),' com a mesma conta.'), h('li',{},'Toque em "Criar chave de API" e copie.'), h('li',{},'Cole abaixo e salve.')),
-      key, saveKey),
+      h('ol',{style:'margin:0;padding-left:20px;font-size:14px'}, h('li',{},'Abra ', h('a',{href:'https://aistudio.google.com/apikey',target:'_blank',rel:'noopener'},'aistudio.google.com/apikey'),' com a sua conta Google.'), h('li',{},'Toque em "Criar chave de API" e copie.'), h('li',{},'Cole abaixo e salve.')),
+      h('p',{class:'muted small',style:'margin:0'},'A chave é só sua: fica neste celular e no seu Drive, num campo que só o app lê.'), key, saveKey),
     h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:10px'}, h('h3',{},'Metas'),
       h('p',{class:'muted small',style:'margin:0'}, nf(goals().kcal)+' kcal · P '+goals().p+'g · C '+goals().c+'g · G '+goals().g+'g · Fibras '+goals().f+'g · '+goals().agua+' copos de água'),
       h('button',{class:'btn ghost block',onclick:()=>{ s.close(); openOnboarding(true); }},'Recalcular ou ajustar metas')),
     h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:10px'}, h('h3',{},'Água e jejum'),
       h('div',{class:'grid2'}, h('label',{class:'f',for:'st-copo'},'Tamanho do copo (ml)',copo), h('label',{class:'f',for:'st-jejum'},'Meta de jejum (horas)',jej)), aviso, saveOpts),
     h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:10px'}, h('h3',{},'Lembretes'),
-      h('p',{class:'muted small',style:'margin:0'},'Os lembretes viram eventos diários num calendário "Prato & Intestino" no seu Google Agenda, com notificação no celular.'), remBox, saveRem),
-    h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:10px'}, h('h3',{},'Conexão com o Google Drive'),
-      h('p',{class:'muted small',style:'margin:0'}, cfg ? ('Conectado. '+(outbox.length ? outbox.length+' registro(s) esperando para sincronizar.' : 'Tudo sincronizado.')+(lastSync ? ' Última sincronização: '+hm(lastSync)+'.' : '')) : 'Ainda não conectado.'),
-      syncErr ? h('p',{class:'small',style:'margin:0;color:var(--warn)'}, syncErr) : null,
-      h('div',{class:'grid2'}, h('button',{class:'btn ghost',onclick:()=>{ syncErr=''; sync(); toast('Sincronizando…'); }},'Sincronizar agora'), h('button',{class:'btn ghost',onclick:()=>{ s.close(); openConnect(); }}, cfg?'Trocar conexão':'Conectar'))),
+      h('p',{class:'muted small',style:'margin:0'},'Escolha os horários e salve. Depois, toque em cada um para criar o evento no Google Agenda: confira se está como "Todos os dias" e salve. Para remover um lembrete, apague o evento na Agenda.'), remBox, saveRem, calBox),
+    h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:10px'}, h('h3',{},'Sua conta'),
+      h('p',{class:'muted small',style:'margin:0;overflow-wrap:anywhere'}, cfg.email+'. '+(outbox.length ? outbox.length+' registro(s) esperando para sincronizar.' : 'Tudo sincronizado.')+(lastSync ? ' Última sincronização: '+dataStr(lastSync)+' às '+hm(lastSync)+'.' : '')),
+      syncErr || mirrorErr ? h('p',{class:'small',style:'margin:0;color:var(--warn)'}, syncErr || ('Planilha: '+mirrorErr)) : null,
+      h('div',{class:'grid2'}, h('button',{class:'btn ghost',onclick:()=>{ if (!tokenOk()) { login(); return; } syncErr=''; mirrorErr=''; sync(); toast('Sincronizando…'); }},'Sincronizar'), h('button',{class:'btn ghost',onclick:()=>{ s.close(); openLogout(); }},'Sair')),
+      h('button',{class:'link',style:'align-self:flex-start',onclick:()=>{ s.close(); openImport(); }},'Trazer registros do app antigo')),
     state.info.sheetUrl ? h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:6px'}, h('h3',{},'Seus dados'),
       h('a',{href:state.info.sheetUrl,target:'_blank',rel:'noopener'},'Planilha "Diário Prato & Intestino"'),
       h('a',{href:state.info.folderUrl,target:'_blank',rel:'noopener'},'Pasta no Drive')) : null);
   const s = openSheet('Configurações', body, null);
-}
-
-/* ================= conexão ================= */
-function openConnect(firstTime){
-  const url = h('input',{type:'text',id:'cx-url',placeholder:'https://script.google.com/macros/s/…/exec',autocomplete:'off',value:cfg?cfg.url:''});
-  const tok = h('input',{type:'password',id:'cx-token',placeholder:'Cole a chave de acesso',autocomplete:'off',value:cfg?cfg.token:''});
-  const go = h('button',{class:'btn primary',onclick:async()=>{
-    const u = url.value.trim(), t = tok.value.trim();
-    if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/.test(u)) { toast('O link precisa ser o do Apps Script e terminar em /exec'); return; }
-    if (t.length < 20) { toast('Cole a chave de acesso completa'); return; }
-    go.disabled = true; go.textContent = 'Testando…';
-    const old = cfg; cfg = {url:u, token:t};
-    try { await api('ping', {}); await idb.set('cfg', cfg); s.close(); toast('Conectado ao seu Google Drive'); state.loaded = !!state.entries.length; banner(); render(); sync(); }
-    catch(e){ cfg = old; toast(errMsg(e)); go.disabled=false; go.textContent='Conectar'; }
-  }},'Conectar');
-  const s = openSheet('Conectar ao seu Google', h('div',{style:'display:flex;flex-direction:column;gap:14px'},
-    firstTime ? h('p',{style:'margin:0'},'Bem-vinda! Para guardar seus registros no seu Google Drive, cole aqui as duas informações do seu projeto no Apps Script.') : null,
-    h('label',{class:'f',for:'cx-url'},'Link do app da Web', h('span',{class:'hint'},'Implantar → Gerenciar implantações → URL (termina em /exec)'), url),
-    h('label',{class:'f',for:'cx-token'},'Chave de acesso', h('span',{class:'hint'},'Rode a função mostrarChave no Apps Script e copie do Registro de execução'), tok),
-    h('p',{class:'muted small',style:'margin:0'},'Depois de conectado, o app funciona sem internet: os registros ficam no celular e vão para o Drive quando a conexão voltar.')),
-    [cfg ? h('button',{class:'btn ghost',onclick:()=>s.close()},'Cancelar') : null, go].filter(Boolean));
 }
 
 /* teclado do celular: mantém o painel e o campo digitado acima do teclado */
