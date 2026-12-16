@@ -803,10 +803,7 @@ async function sync() {
     if (outbox.length && r.all) cfg.md5 = ''; // ainda falta enviar algo: baixa tudo na próxima
     if (!outbox.length && r.all) {
       const reacoes = {}; state.entries.forEach(e => { if (e.reacao) reacoes[e.id] = e.reacao; });
-      const localPlan = state.plan;
       Object.assign(state, r.all, { loaded: true });
-      // se o plano do celular é mais novo que o da planilha (ex.: o salvamento falhou), fica o do celular
-      if (localPlan && localPlan.rev && (!state.plan || !(state.plan.rev >= localPlan.rev))) state.plan = localPlan;
       state.entries.forEach(e => { if (reacoes[e.id]) e.reacao = reacoes[e.id]; });
       state.entries.sort((a, b) => b.at - a.at);
     }
@@ -2299,7 +2296,7 @@ function insightCard(){
 }
 
 /* ================= PLANO ================= */
-/* O plano pode vir da IA ou de um PDF da nutricionista. Cada refeição pode ter:
+/* O plano vem do PDF da nutricionista ou é digitado pela pessoa; a IA não cria planos. Cada refeição pode ter:
    ingredientes [{nome, qtd, un, cat}] (para a lista de compras) e passos [...] (modo de preparo detalhado).
    plan.sel = refeições escolhidas para a semana · plan.ok = itens já comprados */
 const CATS = ['Hortifrúti','Carnes, peixes e ovos','Laticínios','Grãos e cereais','Padaria','Mercearia','Temperos','Bebidas','Congelados','Outros'];
@@ -2618,21 +2615,19 @@ function renderPlan(v){
   if (planTab==='semana' && plan) return renderWeek(v, plan);
   if (planTab==='receitas' && plan) return renderRecipes(v, plan);
   if (planTab==='compras' && plan) return renderShopping(v, plan);
-  if (planTab!=='cardapio' && !plan) v.append(h('p',{class:'muted small'},'Primeiro gere um plano com a IA ou importe a dieta em PDF.'));
+  if (planTab!=='cardapio' && !plan) v.append(h('p',{class:'muted small'},'Primeiro importe a dieta em PDF ou digite o plano à mão.'));
 
-  const prefs = h('textarea',{id:'plan-prefs',rows:'3',placeholder:'Ex.: não como carne de porco; gosto de comida simples; almoço fora de casa nos dias úteis'});
-  prefs.value = P().preferencias || '';
-  const btn = h('button',{class:'btn primary block',onclick:gen}, plan ? 'Gerar novo plano com a IA' : 'Gerar plano da semana com a IA');
   const pdfIn = h('input',{type:'file',accept:'application/pdf',class:'overlay-file','aria-label':'Escolher PDF da dieta'});
-  const pdfLab = h('label',{class:'btn ghost block',style:'position:relative;overflow:hidden'}, 'Importar dieta em PDF', pdfIn);
+  const pdfLab = h('label',{class:'btn primary block',style:'position:relative;overflow:hidden'}, 'Importar dieta em PDF', pdfIn);
   pdfIn.onchange = () => { const f = pdfIn.files[0]; pdfIn.value=''; if (f) importPdf(f); };
   const errBox = h('p',{class:'small',role:'alert',style:'margin:10px 0 0;color:var(--warn)',hidden:true});
   const showErr = msg => { errBox.textContent = msg; errBox.hidden = false; toast(msg); };
   v.append(h('div',{class:'card'}, h('h3',{},'Plano alimentar'),
-    h('p',{class:'muted small',style:'margin:4px 0 10px'},'Peça para a IA montar 7 dias pensados para as suas metas ('+nf(goals().kcal)+' kcal) ou importe o PDF da dieta da sua nutricionista. O plano também vai para a aba "Plano alimentar" da sua planilha.'),
-    h('label',{class:'f',for:'plan-prefs'},'Preferências e restrições (para a IA)', prefs), h('div',{style:'height:10px'}), btn, h('div',{style:'height:8px'}), pdfLab, errBox,
-    plan ? null : h('button',{class:'link',style:'margin-top:10px',onclick:()=>{ state.plan = blankPlan(); savePlanNow(); render(); }},'Ou montar o plano do zero, à mão')));
+    h('p',{class:'muted small',style:'margin:4px 0 10px'},'Importe o PDF da dieta feita pela sua nutricionista. O plano também vai para a aba "Plano alimentar" da sua planilha.'),
+    pdfLab, errBox,
+    plan ? null : h('button',{class:'link',style:'margin-top:10px',onclick:()=>{ state.plan = blankPlan(); savePlanNow(); render(); }},'Ou digitar o plano à mão')));
   if (plan){
+    if (plan.fonte!=='pdf' && plan.fonte!=='manual') v.append(h('div',{class:'banner'},'Este plano foi gerado pela IA em uma versão anterior e não passou por nutricionista. ', h('button',{onclick:apagarPlano},'Apagar plano')));
     v.append(h('p',{class:'muted small',style:'margin:0 0 10px'}, (plan.fonte==='pdf' ? 'Dieta importada do PDF'+(plan.nome?' "'+plan.nome+'"':'') : plan.fonte==='manual' ? 'Plano montado por você' : 'Plano gerado pela IA')+' em '+new Date(plan.geradoEm||Date.now()).toLocaleDateString('pt-BR')+(plan.editadoEm ? ' · editado em '+new Date(plan.editadoEm).toLocaleDateString('pt-BR') : '')+'. Toque em "Editar" para mudar qualquer refeição.'));
     if (plan.obs) v.append(h('div',{class:'card'}, h('h3',{},'Orientações da dieta'), h('p',{class:'small',style:'margin:6px 0 0;white-space:pre-line'}, plan.obs)));
     ensureIds(plan);
@@ -2649,51 +2644,20 @@ function renderPlan(v){
             h('button',{class:'link',onclick:()=>openMeal(null,{meal:m.refeicao, item:{nome:m.prato, quantidade:m.porcao, kcal:m.kcal, proteina:m.proteina, carboidratos:m.carboidratos, gorduras:m.gorduras, fibras:m.fibras}})},'Comi isso: registrar')))),
         h('button',{class:'btn ghost block',style:'margin-top:10px',onclick:()=>openMealEdit(di,null)}, opt ? '+ Adicionar opção' : '+ Adicionar refeição')));
     });
-    v.append(h('button',{class:'btn ghost block',onclick:addDay}, isOptPlan(plan) ? '+ Adicionar refeição (ex.: Ceia)' : '+ Adicionar dia'));
+    v.append(h('button',{class:'btn ghost block',onclick:addDay}, isOptPlan(plan) ? '+ Adicionar refeição (ex.: Ceia)' : '+ Adicionar dia'), h('button',{class:'link',style:'margin:12px 0;color:var(--warn)',onclick:apagarPlano},'Apagar plano'));
     if ((plan.subs||[]).length) v.append(h('details',{class:'card pick',style:'margin-top:12px'}, h('summary',{}, h('b',{},'Lista de substituições'), h('span',{class:'small muted'}, plan.subs.length+(plan.subs.length===1?' grupo':' grupos'))),
       plan.subs.map(g=>h('div',{class:'shop'}, h('h4',{}, (g.onde ? g.onde+' — ' : '')+g.grupo), h('ul',{class:'small',style:'margin:0;padding-left:18px'}, g.itens.map(x=>h('li',{},x)))))));
   }
-  async function gen(){
-    if (!state.info.hasKey){ openSettings(); return; }
-    errBox.hidden = true;
-    const p = P(), g = goals();
-    if (state.profile){ state.profile.preferencias = prefs.value.trim(); run('saveProfile', state.profile).catch(()=>{}); }
-    // Monta em partes (2 dias por vez): um pedido só com a semana inteira demora demais e o Google corta.
-    const LOTES = [['Segunda','Terça'],['Quarta','Quinta'],['Sexta','Sábado'],['Domingo']];
-    const dias = [];
-    btn.disabled = true; pdfIn.disabled = true;
-    try {
-      for (let i=0; i<LOTES.length; i++){
-        btn.textContent = 'Montando o plano… ('+dias.length+' de 7 dias)';
-        const jaUsados = dias.flatMap(d=>(d.refeicoes||[]).map(m=>m.prato));
-        const prompt = 'Você é uma nutricionista brasileira. Monte o plano alimentar de '+LOTES[i].join(' e ')+' com 4 refeições por dia (Café da manhã, Almoço, Lanche da tarde, Jantar), com comida brasileira do dia a dia, acessível e variada.\n'+
-          'Metas diárias aproximadas: '+g.kcal+' kcal, proteína '+g.p+' g, carboidratos '+g.c+' g, gorduras '+g.g+' g, fibras '+g.f+' g. Objetivo: '+(p.objetivo||'manter')+'.\n'+
-          'Preferências e restrições: '+(prefs.value.trim()||'nenhuma informada')+'.\n'+
-          (jaUsados.length ? 'Pratos já usados em outros dias (varie, mas pode repetir alguns ingredientes para facilitar as compras): '+JSON.stringify(jaUsados)+'\n' : '')+
-          'Responda SOMENTE com JSON: {"dias":[{"dia":"'+LOTES[i][0]+'","refeicoes":[{"refeicao":"Café da manhã","prato":"nome","porcao":"medidas caseiras","preparo":"até 2 frases","kcal":n,"proteina":n,"carboidratos":n,"gorduras":n,"fibras":n,'+ING_JSON+'}]}]}\n'+
-          'Os ingredientes são crus, para UMA porção, em quantidade de compra (no máximo 8 por prato).';
-        let r = null, err = null;
-        for (let t=0; t<2 && !r; t++){ // tenta de novo uma vez se falhar
-          try { r = await run('askGemini', prompt, []); if (!r || !Array.isArray(r.dias) || !r.dias.length) { r = null; throw new Error('A IA não montou os dias direito.'); } }
-          catch(e){ err = e; if (/chave|limite|internet|conexão com o Google|Conecte/i.test(errMsg(e))) break; }
-        }
-        if (!r) throw err || new Error('A IA não montou o plano direito.');
-        r.dias.forEach((d,k)=>{ if (!d.dia || !LOTES[i].includes(d.dia)) d.dia = LOTES[i][k] || d.dia; });
-        dias.push(...r.dias.slice(0, LOTES[i].length));
-      }
-      if (state.plan && state.plan.dias && !confirmReplace()) { render(); return; }
-      state.plan = normPlan({dias}, 'ia'); render(); toast('Plano pronto'); savePlanNow();
-    } catch(e){
-      showErr('Não consegui montar o plano'+(dias.length ? ' (parou em '+dias.length+' de 7 dias)' : '')+': '+errMsg(e));
-      btn.disabled=false; pdfIn.disabled=false; btn.textContent='Tentar de novo';
-    }
+  function apagarPlano(){
+    if (!window.confirm('Apagar este plano, com as receitas e a lista de compras dele? Seus registros de refeições continuam.')) return;
+    state.plan = null; planTab = 'cardapio'; persistSoon(); run('savePlan', null).catch(()=>toast('Não consegui apagar o plano.')); render(); toast('Plano apagado');
   }
   async function importPdf(file){
     if (!state.info.hasKey){ openSettings(); return; }
     if (file.size > 40*1024*1024){ toast('Esse PDF passa de 40 MB. Tente diminuir o arquivo (ex.: site ilovepdf, "Comprimir PDF").'); return; }
     if (state.plan && state.plan.dias && !confirmReplace()) return;
     const step = t => { pdfLab.firstChild.textContent = t; };
-    pdfLab.style.opacity='.6'; pdfIn.disabled = true; btn.disabled = true; errBox.hidden = true;
+    pdfLab.style.opacity='.6'; pdfIn.disabled = true; errBox.hidden = true;
     try {
       step('Abrindo o PDF…');
       const b64 = await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]); fr.onerror=()=>rej(new Error('Não consegui abrir o PDF.')); fr.readAsDataURL(file); });
@@ -2740,7 +2704,7 @@ function renderPlan(v){
       }
       state.plan = plan; planTab='cardapio'; render(); savePlanNow();
       toast('Dieta importada'+(nomes.length ? ' com '+(nomes.length)+' receita'+(nomes.length>1?'s':'') : '')+(falhou ? ' (algumas receitas não vieram; dá para pedir de novo na aba Receitas)' : '')+(subFalhou ? ' · as substituições de '+subFalhou.join(', ')+' não vieram; importe de novo se precisar' : ''));
-    } catch(e){ step('Importar dieta em PDF'); pdfLab.style.opacity=''; pdfIn.disabled=false; btn.disabled=false; showErr('Não consegui importar o PDF: '+errMsg(e)); }
+    } catch(e){ step('Importar dieta em PDF'); pdfLab.style.opacity=''; pdfIn.disabled=false; showErr('Não consegui importar o PDF: '+errMsg(e)); }
   }
 }
 /* Substituições escritas dentro de cada opção da dieta ("Opções de substituição para X").
