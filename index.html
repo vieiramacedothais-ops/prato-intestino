@@ -42,7 +42,7 @@ header.top h1{font-size:26px;line-height:1.05}
 .syncpill{border:0;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:600;background:var(--surface-2);color:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .syncpill i{width:8px;height:8px;border-radius:99px;background:var(--muted)}
 .syncpill.ok i{background:var(--accent)} .syncpill.wait i{background:var(--carb)} .syncpill.off i{background:var(--warn)}
-.fora .nav,.fora .hbtns{display:none}
+.fora .nav,.fora .hbtns,.nutri .nav{display:none}
 .hbtns{display:flex;gap:8px;align-items:center}
 .chip.pend{background:var(--stool-soft)}
 .gear{border:0;background:var(--surface-2);width:40px;height:40px;border-radius:999px;display:grid;place-items:center;flex:none}
@@ -174,6 +174,35 @@ header.top h1{font-size:26px;line-height:1.05}
 .stoolrow{display:flex;gap:10px;align-items:center}
 .empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:8px}
 
+/* ligação com a nutricionista */
+.verrow{display:flex;align-items:center;gap:12px;min-height:46px;border-top:1px solid var(--line);cursor:pointer}
+.verrow input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--accent)}
+.verrow>span:nth-child(2){flex:1}
+.recado{margin:0 0 10px;background:var(--accent-soft);border-radius:12px;padding:10px 12px;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
+.clinome{font-size:26px;line-height:1.1;overflow-wrap:anywhere}
+.clilado{display:flex;flex-direction:column;gap:10px;min-width:0}
+.clilinhas{display:flex;flex-direction:column;gap:4px}
+.clirow{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;min-height:58px;text-align:left;display:flex;flex-direction:column;justify-content:center;color:var(--ink);overflow-wrap:anywhere}
+.clirow b{font-weight:600}.clirow span{font-size:14px;color:var(--muted)}
+.clirow[aria-current]{background:var(--accent-soft);border-color:var(--accent)}.clirow[aria-current] span{color:var(--ink)}
+.cliadd summary{color:var(--accent);font-weight:600;cursor:pointer;padding:8px 0}
+.clidet{min-width:0}
+.cligrid.aberto .clilado{display:none}
+.clihead{display:flex;flex-direction:column;gap:12px;margin:6px 0 14px}
+.cliacoes{display:flex;flex-wrap:wrap;gap:8px}.cliacoes .btn{flex:1 1 150px}
+.climed{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;margin-top:10px}
+.climed b{display:block;font-family:var(--display);font-size:22px;font-variant-numeric:tabular-nums}.climed span{font-size:13px;color:var(--muted)}
+.clidet .entry{cursor:default}
+.rascpe{position:sticky;bottom:env(safe-area-inset-bottom);z-index:5;display:flex;gap:8px;margin-top:14px;background:var(--bg);padding:8px 0}.rascpe .btn.primary{flex:1}
+@media (min-width:900px){
+  .nutri .wrap{max-width:1180px}
+  .nutri .clidet .clihead{flex-direction:row;align-items:center;justify-content:space-between}.nutri .cliacoes .btn{flex:none}
+  .cligrid{display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px;align-items:start}
+  .cligrid.aberto .clilado{display:flex;position:sticky;top:16px}
+  .sovolta{display:none}
+  .clicols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+}
+
 /* navegação */
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
   padding:6px max(8px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
@@ -208,7 +237,7 @@ header.top h1{font-size:26px;line-height:1.05}
 .menu span{font-size:13px;color:var(--muted)}
 label.f,.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 .f .hint{font-weight:400;font-size:13px;color:var(--muted)}
-input[type=date],input[type=datetime-local],input[type=time],input[type=number],textarea,input[type=text],input[type=password],select{font:inherit;font-weight:400;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+input[type=date],input[type=datetime-local],input[type=time],input[type=number],textarea,input[type=email],input[type=text],input[type=password],select{font:inherit;font-weight:400;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
 textarea{resize:none}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -296,7 +325,7 @@ textarea{resize:none}
 <div class="wrap">
   <header class="top">
     <div><div class="eyebrow" id="today-label">Hoje</div><h1 id="page-title">Prato & Intestino</h1></div>
-    <div class="hbtns"><button class="syncpill" id="syncpill" aria-label="Sincronizar agora"><i></i><span>…</span></button>
+    <div class="hbtns"><button class="gear" id="clibtn" aria-label="Meus clientes" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.6c2.1.8 3.5 2.7 3.5 5.4"/></svg></button><button class="syncpill" id="syncpill" aria-label="Sincronizar agora"><i></i><span>…</span></button>
     <button class="gear" id="gear" aria-label="Configurações"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button></div>
   </header>
   <div id="banner" class="banner" hidden></div>
@@ -361,7 +390,7 @@ async function login(opts = {}) {
   if (!navigator.onLine) { toast('Sem internet agora. Tente entrar quando a conexão voltar.'); return; }
   if (inAppBrowser()) { toast('Abra este link no Chrome ou no Safari para entrar.'); return; }
   if (cfg) await persistNow();
-  const st = uid(); ls.set('state', st); ls.set('silent', opts.silent ? '1' : null);
+  const st = uid(); ls.set('state', st); ls.set('volta', state.tab === 'clientes' ? 'clientes:' + (cliSel || '') : null); ls.set('silent', opts.silent ? '1' : null);
   const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: HOME, response_type: 'token', scope: SCOPE, state: st });
   if (opts.silent) q.set('prompt', 'none'); else if (!cfg || opts.trocar) q.set('prompt', 'select_account');
   if (cfg && cfg.email && !opts.trocar) q.set('login_hint', cfg.email);
@@ -385,9 +414,9 @@ async function acceptLogin(r) {
     return;
   }
   let who;
-  try { who = (await gfetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)', {}, r.tok)).user; }
+  try { who = (await gfetch('https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress,displayName)', {}, r.tok)).user; }
   catch (e) { toast(errMsg(e)); return; }
-  const novo = { uid: who.permissionId, email: who.emailAddress, tok: r.tok, exp: r.exp };
+  const novo = { uid: who.permissionId, email: who.emailAddress, nome: who.displayName || '', tok: r.tok, exp: r.exp };
   if (cfg && cfg.uid !== novo.uid) { // outra conta: nunca mistura os dados das duas
     const ok = await askSwitch(novo.email);
     if (!ok) return;
@@ -410,6 +439,7 @@ async function wipeLocal() {
   clearTimeout(persistT); clearTimeout(syncT); clearTimeout(mirrorT);
   await idb.clear(); outbox = []; syncErr = ''; lastSync = 0; cfg = null;
   Object.assign(state, emptyDoc(), { info: {}, workoutCurrent: null, loaded: false });
+  cliSel = null; rasc = null; rascAberto = false; rascBusy = ''; [cliDados, cliErro].forEach(o => Object.keys(o).forEach(k => delete o[k])); if (state.tab === 'clientes') state.tab = 'hoje';
 }
 
 async function gfetch(url, opt = {}, tok) {
@@ -435,8 +465,8 @@ async function gfetch(url, opt = {}, tok) {
 }
 
 /* ---------- o arquivo de dados ---------- */
-const DOC_KEYS = ['entries', 'water', 'weights', 'fasts', 'fastCurrent', 'measures', 'profile', 'plan', 'insight', 'routines', 'reminders'];
-const emptyDoc = () => ({ v: 1, entries: [], water: {}, weights: [], fasts: [], fastCurrent: null, measures: [], profile: null, plan: null, insight: null, routines: [], reminders: { times: [] } });
+const DOC_KEYS = ['entries', 'water', 'weights', 'fasts', 'fastCurrent', 'measures', 'profile', 'plan', 'insight', 'routines', 'reminders', 'nutri', 'clientes', 'planoAntigo'];
+const emptyDoc = () => ({ v: 1, entries: [], water: {}, weights: [], fasts: [], fastCurrent: null, measures: [], profile: null, plan: null, insight: null, routines: [], reminders: { times: [] }, nutri: null, clientes: [], planoAntigo: null });
 const docFromState = () => { const d = emptyDoc(); DOC_KEYS.forEach(k => { if (state[k] != null) d[k] = state[k]; }); d.entries = d.entries.map(e => Object.assign({}, e, { photos: [] })); return JSON.parse(JSON.stringify(d)); };
 function parseDoc(txt) {
   let d; try { d = JSON.parse(txt); } catch (e) { throw new Error('O arquivo de dados no Drive está com problema. Nada foi alterado. No Drive, você pode voltar uma versão anterior dele.'); }
@@ -464,6 +494,10 @@ function applyOp(d, op) {
     case 'savePlan': d.plan = a; break;
     case 'saveRoutines': d.routines = a || []; break;
     case 'setReminders': d.reminders = { times: (a || []).map(r => ({ time: r.time, label: r.label })) }; break;
+    case 'saveNutri': d.nutri = a || null; break;
+    case 'savePlanoAntigo': d.planoAntigo = a || null; break;
+    case 'saveCliente': d.clientes = d.clientes || []; upsert(d.clientes, a); break;
+    case 'deleteCliente': d.clientes = without(d.clientes || [], a); break;
     case 'importOld': mergeOld(d, a); break;
     default: throw new Error('alteração desconhecida');
   }
@@ -477,9 +511,9 @@ function mergeOld(d, o) {
   if (!(d.reminders.times || []).length && o.reminders && (o.reminders.times || []).length) d.reminders = { times: o.reminders.times };
 }
 
-const FILE_FIELDS = 'id,trashed,md5Checksum,size,appProperties';
+const FILE_FIELDS = 'id,trashed,md5Checksum,size,appProperties,ownedByMe';
 async function findFile(papel) {
-  const q = "appProperties has { key='papel' and value='" + papel + "' } and trashed = false";
+  const q = "appProperties has { key='papel' and value='" + papel + "' } and 'me' in owners and trashed = false";
   const r = await gfetch(DRIVE + '?' + new URLSearchParams({ q, orderBy: 'createdTime', pageSize: '5', fields: 'files(' + FILE_FIELDS + ')' }));
   return (r.files || [])[0] || null;
 }
@@ -712,12 +746,12 @@ async function openImport(depois) {
 function renderLogin(v) {
   v.append(h('div', { class: 'card', style: 'display:flex;flex-direction:column;gap:14px;padding:22px 18px;margin-top:8vh' },
     h('img', { src: 'icon-192.png', alt: '', width: 72, height: 72, style: 'border-radius:18px' }),
-    h('h2', { style: 'font-size:24px' }, 'Seu diário de alimentação e intestino'),
-    h('p', { class: 'muted', style: 'margin:0' }, 'Entre com a sua conta Google para começar. Seus registros ficam guardados no seu próprio Google Drive.'),
+    h('h2', { style: 'font-size:24px' }, ls.get('convite') ? 'Alguém te convidou para acompanhar os registros' : 'Seu diário de alimentação e intestino'),
+    h('p', { class: 'muted', style: 'margin:0' }, ls.get('convite') ? 'Entre com o mesmo Gmail que recebeu o convite.' : 'Entre com a sua conta Google para começar. Seus registros ficam guardados no seu próprio Google Drive.'),
     h('button', { class: 'btn primary block', id: 'entrar', onclick: () => login() }, 'Entrar com Google'),
     inAppBrowser() ? h('p', { class: 'small', style: 'margin:0;color:var(--warn)' }, 'Você abriu o link dentro de outro aplicativo, e o Google não deixa entrar por aqui. Toque no menu e escolha abrir no navegador (Chrome ou Safari).') : null,
     CLIENT_ID ? null : h('p', { class: 'small', style: 'margin:0;color:var(--warn)' }, 'Falta colocar o código de login do Google no arquivo config.js.'),
-    h('p', { class: 'muted small', style: 'margin:0' }, 'O app só enxerga os arquivos que ele mesmo cria no seu Drive, e nada do resto. ', h('a', { href: 'privacidade.html' }, 'Política de privacidade'))));
+    h('p', { class: 'muted small', style: 'margin:0' }, 'O app só enxerga os arquivos que ele mesmo cria no seu Drive e os que você escolher abrir nele. ', h('a', { href: 'privacidade.html' }, 'Política de privacidade'))));
 }
 async function reallyOnline() { // evita abrir a página do Google sem internet de verdade
   if (!navigator.onLine) return false;
@@ -746,8 +780,8 @@ function calLink(text, at, daily) {
   const q = new URLSearchParams({ action: 'TEMPLATE', text, dates: f(at) + '/' + f(at + 9e5) }); if (TZ) q.set('ctz', TZ); if (daily) q.set('recur', 'RRULE:FREQ=DAILY');
   return 'https://calendar.google.com/calendar/render?' + q;
 }
-const QUEUED = new Set(['saveMeasure','deleteMeasure','saveRoutines','saveEntry','deleteEntry','setWater','saveWeight','deleteWeight','startFast','stopFast','saveProfile','saveInsight','savePlan','setReminders']);
-const COALESCE = { setWater: a => 'w:' + a[0], saveProfile: () => 'p', saveInsight: () => 'i', savePlan: () => 'pl', setReminders: () => 'r', saveRoutines: () => 'rt' };
+const QUEUED = new Set(['saveMeasure','deleteMeasure','saveRoutines','saveEntry','deleteEntry','setWater','saveWeight','deleteWeight','startFast','stopFast','saveProfile','saveInsight','savePlan','setReminders','saveNutri','savePlanoAntigo','saveCliente','deleteCliente']);
+const COALESCE = { setWater: a => 'w:' + a[0], saveProfile: () => 'p', saveInsight: () => 'i', savePlan: () => 'pl', setReminders: () => 'r', saveRoutines: () => 'rt', saveNutri: () => 'nt', savePlanoAntigo: () => 'pa', saveCliente: a => 'cl:' + a[0].id };
 function localResult(fn, args) {
   const a = args[0];
   switch (fn) {
@@ -775,7 +809,7 @@ async function run(fn, ...args) {
   if (fn === 'setKey') return setKey(args[0]);
   throw new Error('Ação desconhecida');
 }
-const DATA_KEYS = ['measures','routines','workoutCurrent','entries','water','weights','fasts','fastCurrent','profile','plan','insight','reminders','info'];
+const DATA_KEYS = ['nutri','clientes','planoAntigo','measures','routines','workoutCurrent','entries','water','weights','fasts','fastCurrent','profile','plan','insight','reminders','info'];
 let persistT = null;
 function persistSoon() {
   clearTimeout(persistT);
@@ -809,8 +843,9 @@ async function sync() {
     }
     state.info = infoNow(); state.loaded = true;
     syncErr = ''; lastSync = cfg.lastSync = Date.now(); saveCfg().catch(() => {}); mirrorSoon();
-    persistSoon(); banner(); render();
-    if (!state.profile && !$('#sheet-root').childElementCount) welcome();
+    persistSoon(); banner(); if (first || state.tab !== 'clientes') render(); else { $('#clibtn').hidden = !state.clientes.length; }
+    ligaSync(); if (state.tab === 'clientes') lerClientes(); else entregaPendentes();
+    if (!state.profile && !$('#sheet-root').childElementCount && !ls.get('convite') && !state.clientes.length) welcome();
     processPending();
   } catch (e) {
     syncErr = e.auth ? '' : errMsg(e); banner();
@@ -929,7 +964,7 @@ function bristolSvg(n, w=64, hgt=30){
 }
 
 /* ================= estado ================= */
-const state = { tab:'hoje', loaded:false, measures:[], routines:[], workoutCurrent:null, entries:[], water:{}, weights:[], fasts:[], fastCurrent:null, profile:null, plan:null, insight:null, reminders:{times:[]}, info:{}, chartDays:7 };
+const state = { tab:'hoje', loaded:false, measures:[], routines:[], workoutCurrent:null, entries:[], water:{}, weights:[], fasts:[], fastCurrent:null, profile:null, plan:null, insight:null, reminders:{times:[]}, nutri:null, clientes:[], planoAntigo:null, info:{}, chartDays:7 };
 const P = () => state.profile || {};
 state.info = state.info || {};
 const goals = () => { const p=P(); return {kcal:p.metaKcal||2000, p:p.metaProt||90, c:p.metaCarb||230, g:p.metaGord||65, f:p.metaFibra||25, agua:p.metaAgua||8, copo:p.copoMl||250, jejum:p.jejumH||16}; };
@@ -959,14 +994,18 @@ function petStats(){
 /* ================= carregamento ================= */
 async function boot(){
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+  const conv = idConvite(location.search); if (conv) { ls.set('convite', conv); history.replaceState(null, '', location.pathname + location.hash); }
   const back = readReturn();
   try { cfg = await idb.get('cfg') || null; outbox = await idb.get('outbox') || []; const d = await idb.get('data');
     if (d && cfg) { Object.assign(state, d, {loaded:true}); state.entries.sort((a,b)=>b.at-a.at); } } catch(e){}
-  if (cfg) { lastSync = cfg.lastSync || 0; state.info = infoNow(); }
+  if (cfg) { lastSync = cfg.lastSync || 0; state.info = infoNow(); rasc = await idb.get('rasc').catch(()=>null) || null;
+    const vol = ls.get('volta'); if (back && vol) { state.tab = 'clientes'; cliSel = vol.split(':')[1] || null; } }
+  ls.set('volta', null);
   render(); banner(); updateSyncPill();
   if (back) { await acceptLogin(back); if (cfg) state.info = infoNow(); render(); banner(); updateSyncPill(); }
   if (!cfg) return;
-  if (tokenOk()) sync(); else { if (state.loaded && !state.profile) welcome(); autoRenew(); }
+  if (tokenOk()) { const p = sync(); if (ls.get('convite')) { await p; await aceitarConvite(ls.get('convite')); } else if (state.tab==='clientes') lerClientes(); }
+  else { if (ls.get('convite')) setBanner('Você recebeu um convite de cliente.', {t:'Entrar com Google', fn:()=>login()}); else { if (state.loaded && !state.profile && !state.clientes.length) welcome(); autoRenew(); } }
 }
 async function welcome(){ // primeira vez: oferece trazer o app antigo, se ele estiver neste celular
   if (!cfg.viuImport) { cfg.viuImport = true; saveCfg().catch(()=>{}); if (await oldDb()) { openImport(()=>{ if (!state.profile) openOnboarding(); }); return; } }
@@ -976,6 +1015,7 @@ function setBanner(msg, action){ const b=$('#banner'); b.hidden=!msg; b.replaceC
 function banner(){
   if (!cfg) setBanner('');
   else if (!tokenOk() && outbox.length && navigator.onLine) setBanner('Seus registros estão salvos no celular. Para enviar ao Drive,', {t:'renove a entrada', fn:()=>login()});
+  else if (ls.get('convite')) setBanner('Você recebeu um convite de cliente.', {t:'Abrir convite', fn:()=>aceitarConvite(ls.get('convite'))});
   else if (!cfg.gkey) setBanner('A IA ainda não está ligada.', {t:'Colar chave do Gemini', fn:openSettings});
   else setBanner('');
 }
@@ -984,18 +1024,19 @@ function banner(){
 document.querySelectorAll('.nav [data-tab]').forEach(b=>b.onclick=()=>{ state.tab=b.dataset.tab; render(); window.scrollTo(0,0); });
 $('#plus').onclick = openAddMenu;
 $('#gear').onclick = openSettings;
+$('#clibtn').onclick = () => abrirClientes();
 $('#syncpill').onclick = () => { if (!cfg) login(); else if (navigator.onLine && !tokenOk()) login(); else { syncErr=''; if (!navigator.onLine) toast('Sem internet agora. Os registros ficam guardados no celular.'); sync(); } };
 $('#today-label').textContent = new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
-const TITLES = {hoje:'Prato & Intestino', graficos:'Seu progresso', medidas:'Medidas', plano:'Plano da semana', diario:'Diário'};
+const TITLES = {hoje:'Prato & Intestino', graficos:'Seu progresso', medidas:'Medidas', plano:'Plano da semana', diario:'Diário', clientes:'Meus clientes'};
 function render(){
   document.querySelectorAll('.nav [data-tab]').forEach(b=>{ if (b.dataset.tab===state.tab) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   $('#page-title').textContent = TITLES[state.tab];
   const v = $('#view'); v.replaceChildren();
   persistSoon();
-  document.body.classList.toggle('fora', !cfg);
+  document.body.classList.toggle('fora', !cfg); document.body.classList.toggle('nutri', state.tab==='clientes'); $('#clibtn').hidden = !state.clientes.length;
   if (!cfg){ $('#page-title').textContent = TITLES.hoje; renderLogin(v); return; }
   if (!state.loaded){ v.append(h('p',{class:'muted'},'Buscando seus registros no Drive…')); return; }
-  ({hoje:renderToday, graficos:renderCharts, medidas:renderMedidas, plano:renderPlan, diario:renderDiary})[state.tab](v);
+  ({hoje:renderToday, graficos:renderCharts, medidas:renderMedidas, plano:renderPlan, diario:renderDiary, clientes:renderClientes})[state.tab](v);
 }
 
 /* ================= HOJE ================= */
@@ -1003,6 +1044,7 @@ function renderToday(v){
   const key = dayKey(Date.now()), t = dayTotals(key), g = goals();
   const ps = petStats();
   if (ps.streak) v.append(h('div',{class:'streak',style:'margin:0 0 12px'}, ps.streak+(ps.streak===1?' dia seguido':' dias seguidos')+' registrando'));
+  nutriCards('hoje').forEach(c=>v.append(c));
   // calorias e macros
   const pct = Math.min(1, t.kcal/g.kcal), R=54, C=2*Math.PI*R;
   const left = Math.round(g.kcal - t.kcal);
@@ -2088,7 +2130,7 @@ function bioBloco(cs){ // comparação fita x bioimpedância, dentro do quadro d
   out.push(btn);
   return out;
 }
-function openBio(existing){
+function openBio(existing, cli){
   const ed = !!existing, b0 = ed ? bioLe(existing) : {}, inputs = {};
   const when = h('input',{type:'date',id:'bio-when',max:dayKey(Date.now()),value:dayKey(ed ? existing.at : Date.now())});
   const fields = BIO.map(f=>{ const i = h('input',{type:'text',inputmode:'decimal',autocomplete:'off',id:'bio-'+f.k,placeholder:f.un}); if (b0[f.k]!=null) i.value = String(b0[f.k]).replace('.',','); inputs[f.k] = i;
@@ -2136,16 +2178,18 @@ function openBio(existing){
     if (!conferiu && b.peso && b.gordaKg && Math.abs(b.peso*b.pct/100-b.gordaKg)>1.5){ conferiu = true; diz('O % de gordura não combina com a massa gorda: '+nf(b.pct,1)+'% de '+nf(b.peso,1)+' kg dá '+nf(b.peso*b.pct/100,1)+' kg. Corrija ou deixe a massa gorda e a massa magra em branco que o app calcula. Se no exame está assim mesmo, toque em Salvar de novo.', true); aviso.scrollIntoView({block:'center'}); return; }
     const [yy,mm,dd] = when.value.split('-').map(Number), hoje = new Date();
     const at = !when.value ? Date.now() : ed && dayKey(existing.at)===when.value ? existing.at : new Date(yy,mm-1,dd,hoje.getHours(),hoje.getMinutes()).getTime();
+    if (cli) { save.disabled = true; save.textContent = 'Enviando…'; const ok = await envia(cli, {id:uid(), tipo:'bio', at, em:Date.now(), recado:txt(recado.value.trim(),600), bio:b}); s.close(); render(); avisoEnvio(ok, cli); return; }
     const rec = {id: ed ? existing.id : null, at, dataStr:dataStr(at), nota:bioNota(b)}; MEDIDAS.forEach(m=>{ rec[m.k] = null; });
     save.disabled = true;
     try { const r = await run('saveMeasure', rec); state.measures = (state.measures||[]).filter(x=>x.id!==r.id).concat(r); s.close(); render(); toast(ed ? 'Bioimpedância atualizada' : 'Bioimpedância salva'); }
     catch(e){ toast(errMsg(e)); save.disabled = false; }
-  }}, 'Salvar');
+  }}, cli ? 'Enviar' : 'Salvar');
+  const recado = h('textarea',{id:'bio-rec',rows:'2'});
   let confirming = false;
   const del = ed ? h('button',{class:'btn danger',onclick:async()=>{ if (!confirming){ confirming=true; del.textContent='Toque de novo para apagar'; return; }
     await run('deleteMeasure', {id:existing.id}); state.measures = (state.measures||[]).filter(x=>x.id!==existing.id); s.close(); render(); toast('Bioimpedância apagada'); }},'Apagar') : null;
-  const s = openSheet(ed ? 'Editar bioimpedância' : 'Anexar bioimpedância', h('div',{style:'display:flex;flex-direction:column;gap:14px'}, lab, aviso,
-    h('label',{class:'f',for:'bio-when'},'Data do exame', when), h('div',{class:'grid2',style:'align-items:end'}, fields),
+  const s = openSheet(cli ? 'Nova bioimpedância de '+primeiro(cli.nome) : ed ? 'Editar bioimpedância' : 'Anexar bioimpedância', h('div',{style:'display:flex;flex-direction:column;gap:14px'}, lab, aviso,
+    h('label',{class:'f',for:'bio-when'},'Data do exame', when), h('div',{class:'grid2',style:'align-items:end'}, fields), cli ? h('label',{class:'f',for:'bio-rec'},'Recado (opcional)', recado) : null,
     h('p',{class:'small muted',style:'margin:0'}, 'Só o % de gordura é obrigatório. O arquivo serve só para a leitura e não fica guardado.')), [del || h('button',{class:'btn ghost',onclick:()=>s.close()},'Cancelar'), save]);
 }
 function medTodayCard(){
@@ -2360,6 +2404,7 @@ function shoppingList(plan){
   return {items, semIng};
 }
 function savePlanNow(){
+  if (planoAtual()!==state.plan) { guardaRasc(); return; } // plano sendo montado para um cliente
   const plan = state.plan; if (!plan) return;
   plan.rev = Date.now();
   if (plan.dias && plan.sel){ const {items} = shoppingList(plan); plan.listaSemana = items.map(i=>i.nome+' — '+i.txt); }
@@ -2400,7 +2445,7 @@ function blankPlan(){
     dias:['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'].map(dia=>({dia, refeicoes:[]}))};
 }
 function openMealEdit(di, mi){
-  const plan = state.plan, day = plan.dias[di];
+  const plan = planoAtual(), day = plan.dias[di];
   const isNew = mi==null;
   const opt = isOptPlan(plan);
   const m = isNew ? {id:newMealId(), refeicao: opt ? day.dia : DEFAULT_MEALS[Math.min((day.refeicoes||[]).length, DEFAULT_MEALS.length-1)], prato:'', porcao:'', preparo:'', kcal:0, proteina:0, carboidratos:0, gorduras:0, fibras:0, ingredientes:[], passos:null}
@@ -2468,7 +2513,7 @@ function openMealEdit(di, mi){
   const s = openSheet(isNew ? (opt ? 'Nova opção · ' : 'Nova refeição · ')+day.dia : (opt ? 'Editar opção' : 'Editar refeição'), body, [del, save]);
 }
 function editDay(di){
-  const plan = state.plan, d = plan.dias[di];
+  const plan = planoAtual(), d = plan.dias[di];
   const opt = isOptPlan(plan);
   const nome = window.prompt(opt ? 'Nome da refeição (ex.: Café da manhã, Ceia).\nPara APAGAR esta refeição e as opções dela, deixe em branco.' : 'Nome do dia (ex.: Segunda, Dia de treino).\nPara APAGAR o dia, deixe em branco.', d.dia);
   if (nome===null) return;
@@ -2480,8 +2525,8 @@ function editDay(di){
   savePlanNow(); render();
 }
 function addDay(){
-  const nome = window.prompt(isOptPlan(state.plan) ? 'Nome da nova refeição (ex.: Ceia, Lanche da manhã):' : 'Nome do novo dia (ex.: Domingo, Dia livre):'); if (!nome || !nome.trim()) return;
-  state.plan.dias.push({dia:nome.trim().slice(0,30), refeicoes:[]}); savePlanNow(); render();
+  const nome = window.prompt(isOptPlan(planoAtual()) ? 'Nome da nova refeição (ex.: Ceia, Lanche da manhã):' : 'Nome do novo dia (ex.: Domingo, Dia livre):'); if (!nome || !nome.trim()) return;
+  planoAtual().dias.push({id:newMealId(), dia:nome.trim().slice(0,30), refeicoes:[]}); savePlanNow(); render();
 }
 
 /* ---------- substituições (trocas dentro da opção escolhida) ---------- */
@@ -2605,12 +2650,38 @@ function subUI(plan, di, sl, cur){
 const weekOpen = {};
 
 let planTab = 'cardapio';
+function apagarPlano(){
+  if (!window.confirm('Apagar este plano, com as receitas e a lista de compras dele? Seus registros de refeições continuam.')) return;
+  state.plan = null; planTab = 'cardapio'; persistSoon(); run('savePlan', null).catch(()=>toast('Não consegui apagar o plano.')); render(); toast('Plano apagado');
+}
+/* o cardápio editável: no meu plano ou no plano que estou montando para um cliente (cli) */
+function planCards(v, plan, cli){
+    if (plan.obs && !cli) v.append(h('div',{class:'card'}, h('h3',{},'Orientações da dieta'), h('p',{class:'small',style:'margin:6px 0 0;white-space:pre-line'}, plan.obs)));
+    ensureIds(plan);
+    plan.dias.forEach((d,di)=>{
+      const tot = (d.refeicoes||[]).reduce((s,m)=>s+(+m.kcal||0),0);
+      const opt = isOptPlan(plan);
+      v.append(h('div',{class:'card'}, h('div',{class:'card-head'}, h('h3',{}, d.dia+(d.horario?' · '+d.horario:'')), h('div',{style:'display:flex;gap:12px;align-items:center'}, opt ? h('span',{class:'muted small'}, (d.refeicoes||[]).length+' opç'+((d.refeicoes||[]).length===1?'ão':'ões')) : tot ? h('span',{class:'muted small'},'≈ '+nf(tot)+' kcal') : null, h('button',{class:'link',onclick:()=>editDay(di)}, opt ? 'Editar' : 'Editar dia'))),
+        (d.refeicoes||[]).map((m,mi)=>h('div',{class:'pmeal'}, opt ? h('span',{class:'r'}, 'Opção '+(mi+1)) : h('span',{class:'r'}, m.refeicao), h('b',{}, opt ? cleanPrato(m.prato) : m.prato),
+          h('span',{class:'small muted'}, [m.porcao, m.kcal ? nf(m.kcal)+' kcal'+((+m.proteina||+m.carboidratos||+m.gorduras) ? ' · P '+nf(m.proteina)+'g · C '+nf(m.carboidratos)+'g · G '+nf(m.gorduras)+'g' : '') : ''].filter(Boolean).join(' · ')),
+          m.preparo ? h('span',{class:'small'}, m.preparo) : null,
+          h('div',{style:'display:flex;gap:14px;flex-wrap:wrap'},
+            h('button',{class:'link',onclick:()=>openMealEdit(di,mi)},'Editar'),
+            h('button',{class:'link',onclick:()=>openRecipe(m)},'Ver receita'),
+            cli ? null : h('button',{class:'link',onclick:()=>openMeal(null,{meal:m.refeicao, item:{nome:m.prato, quantidade:m.porcao, kcal:m.kcal, proteina:m.proteina, carboidratos:m.carboidratos, gorduras:m.gorduras, fibras:m.fibras}})},'Comi isso: registrar')))),
+        h('button',{class:'btn ghost block',style:'margin-top:10px',onclick:()=>openMealEdit(di,null)}, opt ? '+ Adicionar opção' : '+ Adicionar refeição')));
+    });
+    v.append(h('button',{class:'btn ghost block',onclick:addDay}, isOptPlan(plan) ? '+ Adicionar refeição (ex.: Ceia)' : '+ Adicionar dia'), cli ? '' : h('button',{class:'link',style:'margin:12px 0;color:var(--warn)',onclick:apagarPlano},'Apagar plano'));
+    if ((plan.subs||[]).length) v.append(h('details',{class:'card pick',style:'margin-top:12px'}, h('summary',{}, h('b',{},'Lista de substituições'), h('span',{class:'small muted'}, plan.subs.length+(plan.subs.length===1?' grupo':' grupos'))),
+      plan.subs.map(g=>h('div',{class:'shop'}, h('h4',{}, (g.onde ? g.onde+' — ' : '')+g.grupo), h('ul',{class:'small',style:'margin:0;padding-left:18px'}, g.itens.map(x=>h('li',{},x)))))));
+}
 function renderPlan(v){
   const plan = state.plan && state.plan.dias ? state.plan : null;
   const tabs = isOptPlan(plan) ? [['cardapio','Cardápio'],['semana','Minha semana'],['receitas','Receitas'],['compras','Compras']] : [['cardapio','Cardápio'],['receitas','Receitas'],['compras','Lista de compras']];
   if (planTab==='semana' && !isOptPlan(plan)) planTab = 'cardapio';
   const seg = h('div',{class:'seg',style:'margin-bottom:12px'}, tabs.map(([k,t])=>
     h('button',{class:'pill','aria-pressed':String(planTab===k),onclick:()=>{planTab=k; render();}}, t)));
+  nutriCards('plano').forEach(c=>v.append(c));
   v.append(seg);
   if (planTab==='semana' && plan) return renderWeek(v, plan);
   if (planTab==='receitas' && plan) return renderRecipes(v, plan);
@@ -2623,34 +2694,14 @@ function renderPlan(v){
   const errBox = h('p',{class:'small',role:'alert',style:'margin:10px 0 0;color:var(--warn)',hidden:true});
   const showErr = msg => { errBox.textContent = msg; errBox.hidden = false; toast(msg); };
   v.append(h('div',{class:'card'}, h('h3',{},'Plano alimentar'),
-    h('p',{class:'muted small',style:'margin:4px 0 10px'},'Importe o PDF da dieta feita pela sua nutricionista. O plano também vai para a aba "Plano alimentar" da sua planilha.'),
+    h('p',{class:'muted small',style:'margin:4px 0 10px'},'Importe o PDF da dieta feita pela sua nutricionista ou receba o plano dela aqui, pela ligação em Configurações. O plano também vai para a aba "Plano alimentar" da sua planilha.'),
     pdfLab, errBox,
     plan ? null : h('button',{class:'link',style:'margin-top:10px',onclick:()=>{ state.plan = blankPlan(); savePlanNow(); render(); }},'Ou digitar o plano à mão')));
   if (plan){
-    if (plan.fonte!=='pdf' && plan.fonte!=='manual') v.append(h('div',{class:'banner'},'Este plano foi gerado pela IA em uma versão anterior e não passou por nutricionista. ', h('button',{onclick:apagarPlano},'Apagar plano')));
-    v.append(h('p',{class:'muted small',style:'margin:0 0 10px'}, (plan.fonte==='pdf' ? 'Dieta importada do PDF'+(plan.nome?' "'+plan.nome+'"':'') : plan.fonte==='manual' ? 'Plano montado por você' : 'Plano gerado pela IA')+' em '+new Date(plan.geradoEm||Date.now()).toLocaleDateString('pt-BR')+(plan.editadoEm ? ' · editado em '+new Date(plan.editadoEm).toLocaleDateString('pt-BR') : '')+'. Toque em "Editar" para mudar qualquer refeição.'));
-    if (plan.obs) v.append(h('div',{class:'card'}, h('h3',{},'Orientações da dieta'), h('p',{class:'small',style:'margin:6px 0 0;white-space:pre-line'}, plan.obs)));
-    ensureIds(plan);
-    plan.dias.forEach((d,di)=>{
-      const tot = (d.refeicoes||[]).reduce((s,m)=>s+(+m.kcal||0),0);
-      const opt = isOptPlan(plan);
-      v.append(h('div',{class:'card'}, h('div',{class:'card-head'}, h('h3',{}, d.dia+(d.horario?' · '+d.horario:'')), h('div',{style:'display:flex;gap:12px;align-items:center'}, opt ? h('span',{class:'muted small'}, (d.refeicoes||[]).length+' opç'+((d.refeicoes||[]).length===1?'ão':'ões')) : tot ? h('span',{class:'muted small'},'≈ '+nf(tot)+' kcal') : null, h('button',{class:'link',onclick:()=>editDay(di)}, opt ? 'Editar' : 'Editar dia'))),
-        (d.refeicoes||[]).map((m,mi)=>h('div',{class:'pmeal'}, opt ? h('span',{class:'r'}, 'Opção '+(mi+1)) : h('span',{class:'r'}, m.refeicao), h('b',{}, opt ? cleanPrato(m.prato) : m.prato),
-          h('span',{class:'small muted'}, [m.porcao, m.kcal ? nf(m.kcal)+' kcal'+((+m.proteina||+m.carboidratos||+m.gorduras) ? ' · P '+nf(m.proteina)+'g · C '+nf(m.carboidratos)+'g · G '+nf(m.gorduras)+'g' : '') : ''].filter(Boolean).join(' · ')),
-          m.preparo ? h('span',{class:'small'}, m.preparo) : null,
-          h('div',{style:'display:flex;gap:14px;flex-wrap:wrap'},
-            h('button',{class:'link',onclick:()=>openMealEdit(di,mi)},'Editar'),
-            h('button',{class:'link',onclick:()=>openRecipe(m)},'Ver receita'),
-            h('button',{class:'link',onclick:()=>openMeal(null,{meal:m.refeicao, item:{nome:m.prato, quantidade:m.porcao, kcal:m.kcal, proteina:m.proteina, carboidratos:m.carboidratos, gorduras:m.gorduras, fibras:m.fibras}})},'Comi isso: registrar')))),
-        h('button',{class:'btn ghost block',style:'margin-top:10px',onclick:()=>openMealEdit(di,null)}, opt ? '+ Adicionar opção' : '+ Adicionar refeição')));
-    });
-    v.append(h('button',{class:'btn ghost block',onclick:addDay}, isOptPlan(plan) ? '+ Adicionar refeição (ex.: Ceia)' : '+ Adicionar dia'), h('button',{class:'link',style:'margin:12px 0;color:var(--warn)',onclick:apagarPlano},'Apagar plano'));
-    if ((plan.subs||[]).length) v.append(h('details',{class:'card pick',style:'margin-top:12px'}, h('summary',{}, h('b',{},'Lista de substituições'), h('span',{class:'small muted'}, plan.subs.length+(plan.subs.length===1?' grupo':' grupos'))),
-      plan.subs.map(g=>h('div',{class:'shop'}, h('h4',{}, (g.onde ? g.onde+' — ' : '')+g.grupo), h('ul',{class:'small',style:'margin:0;padding-left:18px'}, g.itens.map(x=>h('li',{},x)))))));
-  }
-  function apagarPlano(){
-    if (!window.confirm('Apagar este plano, com as receitas e a lista de compras dele? Seus registros de refeições continuam.')) return;
-    state.plan = null; planTab = 'cardapio'; persistSoon(); run('savePlan', null).catch(()=>toast('Não consegui apagar o plano.')); render(); toast('Plano apagado');
+    if (plan.fonte!=='pdf' && plan.fonte!=='manual' && plan.fonte!=='nutri') v.append(h('div',{class:'banner'},'Este plano foi gerado pela IA em uma versão anterior e não passou por nutricionista. ', h('button',{onclick:apagarPlano},'Apagar plano')));
+    v.append(h('p',{class:'muted small',style:'margin:0 0 10px'}, (plan.fonte==='pdf' ? 'Dieta importada do PDF'+(plan.nome?' "'+plan.nome+'"':'') : plan.fonte==='manual' ? 'Plano montado por você' : plan.fonte==='nutri' ? 'Plano enviado por '+(plan.de||'sua nutricionista') : 'Plano gerado pela IA')+' em '+new Date(plan.geradoEm||Date.now()).toLocaleDateString('pt-BR')+(plan.editadoEm ? ' · editado em '+new Date(plan.editadoEm).toLocaleDateString('pt-BR') : '')+'. Toque em "Editar" para mudar qualquer refeição.'));
+    if (state.planoAntigo && state.planoAntigo.dias) v.append(h('button',{class:'link',style:'margin:0 0 10px',onclick:voltaPlano},'Voltar ao plano anterior'));
+    planCards(v, plan);
   }
   async function importPdf(file){
     if (!state.info.hasKey){ openSettings(); return; }
@@ -2659,53 +2710,58 @@ function renderPlan(v){
     const step = t => { pdfLab.firstChild.textContent = t; };
     pdfLab.style.opacity='.6'; pdfIn.disabled = true; errBox.hidden = true;
     try {
-      step('Abrindo o PDF…');
-      const b64 = await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]); fr.onerror=()=>rej(new Error('Não consegui abrir o PDF.')); fr.readAsDataURL(file); });
-      // envia o PDF ao Google uma vez só (aguenta arquivos grandes e é reaproveitado nas próximas etapas)
-      step('Enviando o PDF para a IA…');
-      let doc;
-      try { doc = await run('uploadFile', {data:b64, mime:'application/pdf', name:file.name}); }
-      catch(e){ if (file.size > 14*1024*1024) throw e; doc = {mime:'application/pdf', data:b64}; } // PDF pequeno: manda junto no pedido
-      step('Lendo o cardápio… (pode levar 1 a 2 minutos)');
-      const prompt = 'O PDF anexado é uma dieta (plano alimentar) feita por uma nutricionista. Transcreva o CARDÁPIO fielmente para o JSON abaixo, em português do Brasil.\n'+
-        'Responda SOMENTE com JSON: {"nome":"título curto da dieta","formato":"opcoes" ou "dias","observacoes":"orientações gerais da nutricionista (água, horários, o que evitar), ou vazio","substituicoes":[{"grupo":"título do grupo como no PDF","base":"o alimento da dieta que esse grupo substitui, ex. Ovos (2 unidades)","refeicoes":["refeições onde a troca vale, ex. Café da manhã; vazio se vale em todas"],"itens":["cada substituto com a quantidade, ex. Coxa de frango (70g)"]}],"dias":[{"dia":"rótulo","horario":"hh:mm ou vazio","refeicoes":[{"refeicao":"ex. Café da manhã","prato":"o que comer, resumido","porcao":"quantidades como estão no PDF","preparo":"resumo do preparo em até 2 frases, ou vazio","kcal":n,"proteina":n,"carboidratos":n,"gorduras":n,"fibras":n,'+ING_JSON+'}]}]'+
-        ',"receitas_no_pdf":["nome de cada receita que o PDF traz com modo de preparo completo, como está escrito no PDF"]}\n'+
-        'Regras: não invente alimentos que não estão no PDF. '+
-        'FORMATO "opcoes" (o mais comum): a dieta lista as refeições do dia (Café da manhã, Lanche, Almoço, Jantar, Ceia…) e cada uma tem uma ou mais opções para escolher. Nesse caso, cada item de "dias" é UMA REFEIÇÃO: "dia" = nome da refeição (ex. "Café da manhã"), "horario" = horário sugerido, e "refeicoes" = TODAS as opções dela, uma entrada por opção, com "refeicao" igual ao nome da refeição e "prato" começando por "Opção 1: ", "Opção 2: " etc. '+
-        'Inclua TODAS as opções de TODAS as refeições, inclusive as que aparecem depois do plano principal, em páginas de "opções", "variações", "cardápio alternativo" ou similares — nunca só a primeira. '+
-        'FORMATO "dias": só use se a dieta for organizada por dia da semana (Segunda, Terça…); aí cada item de "dias" é um dia, e opções dentro de uma refeição viram entradas separadas com "Opção 1: ", "Opção 2: ". '+
-        'Em "substituicoes" coloque só listas GERAIS de substituição (por grupo de alimentos, que valem para várias refeições). As substituições escritas dentro de cada opção (ex. "Opções de substituição para Goma de tapioca") NÃO vão aqui: elas serão copiadas depois, em outra etapa. Deixe [] se não houver listas gerais. '+
-        'Os ingredientes são os alimentos da refeição convertidos para quantidade de compra (ex. "2 fatias de pão integral" → pão integral, 2, fatia). '+
-        'Use calorias e macros do PDF se houver; se não houver, estime pela Tabela TACO. NÃO copie aqui o passo a passo das receitas, só liste os nomes em "receitas_no_pdf".';
-      const r = await run('askGemini', prompt, [doc]);
-      if (!r || !Array.isArray(r.dias) || !r.dias.length) throw new Error('Não consegui entender essa dieta. Confira se o PDF tem texto (não só foto) e tente de novo.');
-      const plan = normPlan(r, 'pdf', String(r.nome||file.name.replace(/\.pdf$/i,'')).slice(0,60));
-      plan.extras = [];
-      const subFalhou = await fetchOptionSubs(plan, doc, step);
-      // receitas completas: copiadas do PDF em lotes pequenos, para caber em cada resposta
-      const nomes = (Array.isArray(r.receitas_no_pdf) ? r.receitas_no_pdf : []).map(String).filter(Boolean).filter((x,i,a)=>a.findIndex(y=>normName(y)===normName(x))===i);
-      let falhou = 0;
-      for (let i=0; i<nomes.length; i+=4){
-        const lote = nomes.slice(i,i+4);
-        step('Copiando as receitas do PDF… ('+Math.min(i+4,nomes.length)+' de '+nomes.length+')');
-        try {
-          const rr = await run('askGemini', 'O PDF anexado é uma dieta com receitas. Copie FIELMENTE do PDF a receita completa de cada prato desta lista: '+JSON.stringify(lote)+'.\n'+
-            'Responda SOMENTE com JSON: {"receitas":[{"prato":"nome como no PDF","rendimento":"como no PDF ou vazio","tempo":"como no PDF ou vazio",'+ING_JSON+',"passos":["cada passo do modo de preparo, como no PDF"]}]}\n'+
-            'Não invente nada que não esteja no PDF. Se uma receita da lista não estiver no PDF, deixe-a de fora.', [doc]);
-          (rr && Array.isArray(rr.receitas) ? rr.receitas : []).forEach(rc=>{
-            if (!rc || !rc.prato) return;
-            const n = normName(rc.prato), passos = (Array.isArray(rc.passos) ? rc.passos : []).map(String).filter(Boolean);
-            const ing = normIng(rc.ingredientes);
-            const alvo = planMeals(plan).filter(x=>{ const p = normName(x.m.prato); return p===n || p.includes(n) || (n.length>5 && n.includes(p)); });
-            alvo.forEach(x=>{ x.m.passos = passos; x.m.tempo = String(rc.tempo||''); x.m.rendimento = String(rc.rendimento||''); x.m.receitaIng = ing; if (!x.m.ingredientes || !x.m.ingredientes.length) x.m.ingredientes = ing; });
-            if (!alvo.length) plan.extras.push({id:newMealId(), refeicao:'Receita', prato:String(rc.prato).slice(0,80), porcao:String(rc.rendimento||''), tempo:String(rc.tempo||''), rendimento:String(rc.rendimento||''), ingredientes:ing, passos});
-          });
-        } catch(e){ falhou++; }
-      }
+      const {plan, nomes, falhou, subFalhou} = await lerDietaPdf(file, step);
       state.plan = plan; planTab='cardapio'; render(); savePlanNow();
       toast('Dieta importada'+(nomes.length ? ' com '+(nomes.length)+' receita'+(nomes.length>1?'s':'') : '')+(falhou ? ' (algumas receitas não vieram; dá para pedir de novo na aba Receitas)' : '')+(subFalhou ? ' · as substituições de '+subFalhou.join(', ')+' não vieram; importe de novo se precisar' : ''));
     } catch(e){ step('Importar dieta em PDF'); pdfLab.style.opacity=''; pdfIn.disabled=false; showErr('Não consegui importar o PDF: '+errMsg(e)); }
   }
+}
+/* lê o PDF da dieta com a IA e devolve o plano pronto, sem salvar */
+async function lerDietaPdf(file, step){
+    step('Abrindo o PDF…');
+    const b64 = await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]); fr.onerror=()=>rej(new Error('Não consegui abrir o PDF.')); fr.readAsDataURL(file); });
+    // envia o PDF ao Google uma vez só (aguenta arquivos grandes e é reaproveitado nas próximas etapas)
+    step('Enviando o PDF para a IA…');
+    let doc;
+    try { doc = await run('uploadFile', {data:b64, mime:'application/pdf', name:file.name}); }
+    catch(e){ if (file.size > 14*1024*1024) throw e; doc = {mime:'application/pdf', data:b64}; } // PDF pequeno: manda junto no pedido
+    step('Lendo o cardápio… (pode levar 1 a 2 minutos)');
+    const prompt = 'O PDF anexado é uma dieta (plano alimentar) feita por uma nutricionista. Transcreva o CARDÁPIO fielmente para o JSON abaixo, em português do Brasil.\n'+
+      'Responda SOMENTE com JSON: {"nome":"título curto da dieta","formato":"opcoes" ou "dias","observacoes":"orientações gerais da nutricionista (água, horários, o que evitar), ou vazio","substituicoes":[{"grupo":"título do grupo como no PDF","base":"o alimento da dieta que esse grupo substitui, ex. Ovos (2 unidades)","refeicoes":["refeições onde a troca vale, ex. Café da manhã; vazio se vale em todas"],"itens":["cada substituto com a quantidade, ex. Coxa de frango (70g)"]}],"dias":[{"dia":"rótulo","horario":"hh:mm ou vazio","refeicoes":[{"refeicao":"ex. Café da manhã","prato":"o que comer, resumido","porcao":"quantidades como estão no PDF","preparo":"resumo do preparo em até 2 frases, ou vazio","kcal":n,"proteina":n,"carboidratos":n,"gorduras":n,"fibras":n,'+ING_JSON+'}]}]'+
+      ',"receitas_no_pdf":["nome de cada receita que o PDF traz com modo de preparo completo, como está escrito no PDF"]}\n'+
+      'Regras: não invente alimentos que não estão no PDF. '+
+      'FORMATO "opcoes" (o mais comum): a dieta lista as refeições do dia (Café da manhã, Lanche, Almoço, Jantar, Ceia…) e cada uma tem uma ou mais opções para escolher. Nesse caso, cada item de "dias" é UMA REFEIÇÃO: "dia" = nome da refeição (ex. "Café da manhã"), "horario" = horário sugerido, e "refeicoes" = TODAS as opções dela, uma entrada por opção, com "refeicao" igual ao nome da refeição e "prato" começando por "Opção 1: ", "Opção 2: " etc. '+
+      'Inclua TODAS as opções de TODAS as refeições, inclusive as que aparecem depois do plano principal, em páginas de "opções", "variações", "cardápio alternativo" ou similares — nunca só a primeira. '+
+      'FORMATO "dias": só use se a dieta for organizada por dia da semana (Segunda, Terça…); aí cada item de "dias" é um dia, e opções dentro de uma refeição viram entradas separadas com "Opção 1: ", "Opção 2: ". '+
+      'Em "substituicoes" coloque só listas GERAIS de substituição (por grupo de alimentos, que valem para várias refeições). As substituições escritas dentro de cada opção (ex. "Opções de substituição para Goma de tapioca") NÃO vão aqui: elas serão copiadas depois, em outra etapa. Deixe [] se não houver listas gerais. '+
+      'Os ingredientes são os alimentos da refeição convertidos para quantidade de compra (ex. "2 fatias de pão integral" → pão integral, 2, fatia). '+
+      'Use calorias e macros do PDF se houver; se não houver, estime pela Tabela TACO. NÃO copie aqui o passo a passo das receitas, só liste os nomes em "receitas_no_pdf".';
+    const r = await run('askGemini', prompt, [doc]);
+    if (!r || !Array.isArray(r.dias) || !r.dias.length) throw new Error('Não consegui entender essa dieta. Confira se o PDF tem texto (não só foto) e tente de novo.');
+    const plan = normPlan(r, 'pdf', String(r.nome||file.name.replace(/\.pdf$/i,'')).slice(0,60));
+    plan.extras = [];
+    const subFalhou = await fetchOptionSubs(plan, doc, step);
+    // receitas completas: copiadas do PDF em lotes pequenos, para caber em cada resposta
+    const nomes = (Array.isArray(r.receitas_no_pdf) ? r.receitas_no_pdf : []).map(String).filter(Boolean).filter((x,i,a)=>a.findIndex(y=>normName(y)===normName(x))===i);
+    let falhou = 0;
+    for (let i=0; i<nomes.length; i+=4){
+      const lote = nomes.slice(i,i+4);
+      step('Copiando as receitas do PDF… ('+Math.min(i+4,nomes.length)+' de '+nomes.length+')');
+      try {
+        const rr = await run('askGemini', 'O PDF anexado é uma dieta com receitas. Copie FIELMENTE do PDF a receita completa de cada prato desta lista: '+JSON.stringify(lote)+'.\n'+
+          'Responda SOMENTE com JSON: {"receitas":[{"prato":"nome como no PDF","rendimento":"como no PDF ou vazio","tempo":"como no PDF ou vazio",'+ING_JSON+',"passos":["cada passo do modo de preparo, como no PDF"]}]}\n'+
+          'Não invente nada que não esteja no PDF. Se uma receita da lista não estiver no PDF, deixe-a de fora.', [doc]);
+        (rr && Array.isArray(rr.receitas) ? rr.receitas : []).forEach(rc=>{
+          if (!rc || !rc.prato) return;
+          const n = normName(rc.prato), passos = (Array.isArray(rc.passos) ? rc.passos : []).map(String).filter(Boolean);
+          const ing = normIng(rc.ingredientes);
+          const alvo = planMeals(plan).filter(x=>{ const p = normName(x.m.prato); return p===n || p.includes(n) || (n.length>5 && n.includes(p)); });
+          alvo.forEach(x=>{ x.m.passos = passos; x.m.tempo = String(rc.tempo||''); x.m.rendimento = String(rc.rendimento||''); x.m.receitaIng = ing; if (!x.m.ingredientes || !x.m.ingredientes.length) x.m.ingredientes = ing; });
+          if (!alvo.length) plan.extras.push({id:newMealId(), refeicao:'Receita', prato:String(rc.prato).slice(0,80), porcao:String(rc.rendimento||''), tempo:String(rc.tempo||''), rendimento:String(rc.rendimento||''), ingredientes:ing, passos});
+        });
+      } catch(e){ falhou++; }
+    }
+    return {plan, nomes, falhou, subFalhou};
 }
 /* Substituições escritas dentro de cada opção da dieta ("Opções de substituição para X").
    Pede uma refeição por vez, para a resposta não ficar grande demais e a IA não pular nenhuma. */
@@ -2750,7 +2806,7 @@ function renderRecipes(v, plan){
 }
 function openRecipe(m){
   const body = h('div',{style:'display:flex;flex-direction:column;gap:12px'});
-  const sameDish = () => { const l = planMeals(state.plan).filter(x=>normName(x.m.prato)===normName(m.prato)).map(x=>x.m); return l.length ? l : [m]; };
+  const sameDish = () => { const l = planMeals(planoAtual()).filter(x=>normName(x.m.prato)===normName(m.prato)).map(x=>x.m); return l.length ? l : [m]; };
   const draw = (busy) => {
     fill(body,
       h('div',{}, h('span',{class:'r',style:'font-size:12px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.05em'}, m.refeicao),
@@ -2916,6 +2972,466 @@ function openOnboarding(edit){
   };
   draw();
 }
+/* ================= ligação cliente × nutricionista =================
+   O cliente cria um arquivo separado no Drive dele, só com o que escolheu mostrar, e compartilha com o Gmail da nutricionista.
+   Ela lê esse arquivo e deixa nele os exames e planos ("entrada"); o app do cliente recolhe e marca em "vistos".
+   O arquivo principal do cliente nunca é compartilhado (a chave do Gemini fica nele).
+   Cliente: state.nutri = {fileId, permId, email, nome, meuNome, ver, aceito, vistos, planos, avisos, plano}
+   Nutricionista: state.clientes = [{id (do arquivo), nome, email, desde, envios}] */
+const VER = [['meal','Refeições'],['agua','Água'],['medidas','Peso e medidas'],['bio','Bioimpedância'],['treino','Treinos'],['jejum','Jejum'],['plano','Plano alimentar'],['evac','Evacuações e sintomas']];
+const LIGA_DIAS = 90;
+const txt = (v, n=200) => v==null ? '' : String(v).slice(0,n);
+const num = v => { const n = +v; return isFinite(n) ? n : 0; };
+const lst = (v, n=500) => Array.isArray(v) ? v.slice(0,n).filter(x=>x!=null) : [];
+const quem = L => L.nome || L.email;
+
+/* tudo o que chega pelo arquivo veio de outra pessoa: só entra o que tem o formato esperado */
+function limpaIng(l){ return lst(l,60).filter(i=>i.nome).map(i=>({nome:txt(i.nome,60), qtd:num(i.qtd)>0 ? num(i.qtd) : null, un:txt(i.un,20), cat:CATS.includes(i.cat) ? i.cat : 'Outros'})); }
+function limpaPrato(m){
+  return {id:txt(m.id,40)||newMealId(), refeicao:txt(m.refeicao,60), prato:txt(m.prato,300), porcao:txt(m.porcao,600), preparo:txt(m.preparo,2000), kcal:num(m.kcal), proteina:num(m.proteina), carboidratos:num(m.carboidratos), gorduras:num(m.gorduras), fibras:num(m.fibras),
+    ingredientes:m.ingredientes ? limpaIng(m.ingredientes) : null, passos:Array.isArray(m.passos) ? lst(m.passos,60).map(x=>txt(x,1500)) : null,
+    ...(m.tempo ? {tempo:txt(m.tempo,60)} : {}), ...(m.rendimento ? {rendimento:txt(m.rendimento,60)} : {}), ...(m.receitaIng ? {receitaIng:limpaIng(m.receitaIng)} : {})};
+}
+function limpaPlano(p){
+  if (!p || !Array.isArray(p.dias)) return null;
+  return {fonte:txt(p.fonte,12), de:txt(p.de,80), nome:txt(p.nome,80), formato:p.formato==='opcoes' ? 'opcoes' : 'dias', geradoEm:num(p.geradoEm)||Date.now(), obs:txt(p.obs,8000),
+    dias:lst(p.dias,40).map(d=>({id:txt(d.id,40)||newMealId(), dia:txt(d.dia,60)||'Dia', horario:txt(d.horario,30), refeicoes:lst(d.refeicoes,40).filter(m=>m.prato).map(limpaPrato)})),
+    subs:lst(p.subs,400).filter(g=>g.grupo && Array.isArray(g.itens)).map(g=>({grupo:txt(g.grupo,160), base:txt(g.base,160), refeicoes:lst(g.refeicoes,20).map(x=>txt(x,60)), itens:lst(g.itens,60).map(x=>txt(x,200)), ...(g.opt ? {opt:txt(g.opt,40), onde:txt(g.onde,80)} : {})})),
+    extras:lst(p.extras,100).filter(m=>m.prato).map(limpaPrato), sel:[], ok:[], vezes:{}};
+}
+function limpaBio(b){ const r = {}; BIO.forEach(f=>{ const n = b && b[f.k]!=null ? +b[f.k] : NaN; if (n>=f.min && n<=f.max) r[f.k] = Math.round(n*10)/10; }); return r; }
+const limpaAt = v => { const n = num(v); return n>9e11 && n<=Date.now()+864e5 ? n : Date.now(); };
+function limpaReg(e){
+  const b = {id:txt(e.id,60), at:limpaAt(e.at), nota:txt(e.nota,600), type:e.type};
+  if (e.type==='meal') return Object.assign(b, {meal:txt(e.meal,40), resumo:txt(e.resumo,160), score:num(e.score)||null, items:lst(e.items,60).map(i=>({nome:txt(i.nome,120), quantidade:txt(i.quantidade,120), kcal:num(i.kcal), p:num(i.p), c:num(i.c), g:num(i.g), f:num(i.f)}))});
+  if (e.type==='stool') return Object.assign(b, {bristol:Math.min(7,Math.max(1,Math.round(num(e.bristol))||4)), cor:txt(e.cor,30), dor:Math.min(3,Math.max(0,Math.round(num(e.dor)))), urgencia:!!e.urgencia, esforco:!!e.esforco, sangue:!!e.sangue, muco:!!e.muco});
+  if (e.type==='workout') return Object.assign(b, {tipo:txt(e.tipo,40), nome:txt(e.nome,80), min:num(e.min), intens:txt(e.intens,20), kcal:num(e.kcal)});
+  return null;
+}
+function limpaCliente(d){
+  const x = d.dados || {}, m = d.metas || null, agua = {};
+  Object.keys(x.water||{}).slice(-400).forEach(k=>{ if (/^\d{4}-\d\d-\d\d$/.test(k)) agua[k] = num(x.water[k]); });
+  return {nome:txt((d.cliente||{}).nome,60), email:txt((d.cliente||{}).email,120), ver:Object.fromEntries(VER.map(([k])=>[k, !!(d.ver||{})[k]])), atualizado:num(d.atualizado), lido:Date.now(),
+    metas:m ? {kcal:num(m.kcal), p:num(m.p), agua:num(m.agua), copo:num(m.copo)||250} : null,
+    entries:lst(x.entries,6000).map(limpaReg).filter(Boolean).sort((a,b)=>b.at-a.at), water:agua,
+    weights:lst(x.weights,2000).map(w=>({at:limpaAt(w.at), kg:num(w.kg)})).filter(w=>w.kg>0).sort((a,b)=>a.at-b.at),
+    measures:lst(x.measures,500).map(q=>{ const r = {at:limpaAt(q.at)}; MEDIDAS.forEach(k=>{ if (num(q[k.k])>0) r[k.k] = num(q[k.k]); }); return r; }).sort((a,b)=>a.at-b.at),
+    bios:lst(x.bios,300).map(b=>Object.assign({at:limpaAt(b.at)}, limpaBio(b))).sort((a,b)=>a.at-b.at),
+    fasts:lst(x.fasts,400).map(f=>({start:num(f.start), end:num(f.end)})).filter(f=>f.end>f.start).sort((a,b)=>b.end-a.end),
+    plan:limpaPlano(x.plan), planos:lst(d.planos,20).map(p=>({id:txt(p.id,60), at:num(p.at), st:txt(p.st,12)}))};
+}
+
+/* ---------- leitura e escrita do arquivo da ligação ---------- */
+const FIM = () => Object.assign(new Error('Esta ligação não está mais disponível.'), {fim:true});
+/* lê, deixa "muda" alterar e grava. Se a outra ponta salvou no meio do caminho, recomeça com a versão nova */
+async function ligaArquivo(id, muda){
+  for (let t=0; ; t++){
+    const meta = await fileMeta(id); if (!meta) throw FIM();
+    const bruto = await gfetch(DRIVE+'/'+id+'?alt=media', {raw:true});
+    let d; try { d = JSON.parse(bruto); } catch(e){ d = null; }
+    if (!d || d.tipo!=='prato-nutri') { if (!meta.ownedByMe) throw new Error('O arquivo desta ligação está com problema. Peça para a pessoa abrir o app dela e sincronizar.'); d = {tipo:'prato-nutri', v:1, entrada:[]}; }
+    const novo = muda ? muda(d) : null;
+    if (!novo) return {d, md5:meta.md5Checksum};
+    const agora = await fileMeta(id); if (!agora) throw FIM();
+    if (agora.md5Checksum!==meta.md5Checksum && t<4) { await sleep(200+Math.random()*400); continue; }
+    return {d:novo, md5:(await uploadDoc(id, novo)).md5Checksum};
+  }
+}
+
+/* ---------- lado do cliente ---------- */
+function pacote(L, d){
+  const v = L.ver, g = goals(), desde = Date.now()-LIGA_DIAS*864e5, dados = {};
+  const tipos = {meal:'meal', treino:'workout', evac:'stool'}, mostra = new Set(Object.keys(tipos).filter(k=>v[k]).map(k=>tipos[k]));
+  dados.entries = state.entries.filter(e=>e.at>=desde && e.at<=Date.now()+432e5 && mostra.has(e.type)).map(limpaReg);
+  if (v.agua) { const k0 = dayKey(desde); dados.water = {}; Object.keys(state.water).sort().forEach(k=>{ if (k>=k0 && state.water[k]) dados.water[k] = state.water[k]; }); }
+  if (v.medidas) { dados.weights = state.weights.map(w=>({at:w.at, kg:w.kg})); dados.measures = medList().map(m=>{ const r = {at:m.at}; MEDIDAS.forEach(k=>{ if (+m[k.k]>0) r[k.k] = +m[k.k]; }); return r; }); }
+  if (v.bio) dados.bios = bioList().map(b=>{ const r = Object.assign({}, b); delete r.id; return r; });
+  if (v.jejum) dados.fasts = state.fasts.filter(f=>f.end>=desde).map(f=>({start:f.start, end:f.end}));
+  if (v.plano && state.plan && state.plan.dias) { ensureIds(state.plan); state.plan.geradoEm = state.plan.geradoEm || Date.now(); } if (v.plano && state.plan && state.plan.dias) dados.plan = limpaPlano(state.plan);
+  const vistos = new Set(L.vistos||[]);
+  return {tipo:'prato-nutri', v:1, cliente:{nome:L.meuNome, email:cfg.email}, nutri:d.nutri || null, ver:v, metas:v.meal || v.agua ? {kcal:v.meal ? g.kcal : 0, p:v.meal ? g.p : 0, agua:v.agua ? g.agua : 0, copo:g.copo} : null,
+    dados, vistos:[...vistos], planos:L.planos||[], entrada:lst(d.entrada,50).filter(x=>!vistos.has(x.id))};
+}
+const salvaNutri = () => { persistSoon(); return run('saveNutri', state.nutri); };
+/* recolhe o que a nutricionista mandou; repetir não duplica nada */
+function receber(L, d){
+  let mudou = false; const vistos = new Set(L.vistos||[]);
+  const n = d.nutri && txt(d.nutri.nome,60);
+  if (d.nutri && !L.aceito) { L.aceito = true; mudou = true; }
+  if (n && n!==L.nome) { L.nome = n; mudou = true; }
+  lst(d.entrada,50).forEach(x=>{
+    const id = txt(x.id,60); if (!/^[\w-]{6,60}$/.test(id) || vistos.has(id)) return;
+    const recado = txt(x.recado,600);
+    if (x.tipo==='bio') {
+      const b = bioCompleta(limpaBio(x.bio)); 
+      if (b.pct!=null) {
+        const at = limpaAt(x.at), rec = {id:'nutri-'+id, at, dataStr:dataStr(at), nota:bioNota(b)}; MEDIDAS.forEach(m=>{ rec[m.k] = null; });
+        run('saveMeasure', rec); delete rec.dataStr; state.measures = (state.measures||[]).filter(m=>m.id!==rec.id).concat(rec);
+        L.avisos = (L.avisos||[]).filter(a=>a.id!==id).concat({id, at, b, recado}).slice(-5);
+      }
+    } else if (x.tipo==='plano') {
+      const p = limpaPlano(x.plan);
+      if (p && p.dias.length) {
+        if (L.plano) L.planos = (L.planos||[]).map(q=>q.id===L.plano.id ? Object.assign({}, q, {st:'trocado'}) : q);
+        L.plano = {id, em:num(x.em)||Date.now(), plan:p, recado}; L.planos = (L.planos||[]).filter(q=>q.id!==id).concat({id, at:L.plano.em, st:'espera'}).slice(-10);
+      }
+    }
+    vistos.add(id); L.vistos = [...vistos].slice(-200); mudou = true;
+  });
+  return mudou;
+}
+const semHora = d => { const c = Object.assign({}, d); delete c.atualizado; return JSON.stringify(c); };
+let ligando = false, ligaErr = '';
+async function ligaSync(forcar){
+  const L0 = state.nutri; if (!L0 || !L0.fileId || ligando || !navigator.onLine || !tokenOk()) return false;
+  ligando = true; const conta = cfg;
+  try {
+    const meta = await fileMeta(L0.fileId); if (!meta) throw FIM();
+    if (!forcar && cfg.ligaMd5===meta.md5Checksum && cfg.ligaDados===cfg.md5 && cfg.md5 && cfg.ligaDia===dayKey(Date.now())) return true;
+    let chegou = false;
+    const r = await ligaArquivo(L0.fileId, d=>{
+      const L = state.nutri; if (cfg!==conta || !L || L.fileId!==L0.fileId) return null;
+      if (receber(L, d)) chegou = true;
+      const novo = pacote(L, d); if (semHora(novo)===semHora(d)) return null;
+      novo.atualizado = Date.now(); return novo;
+    });
+    if (cfg!==conta || !state.nutri) return false;
+    cfg.ligaMd5 = r.md5; cfg.ligaDados = cfg.md5; cfg.ligaDia = dayKey(Date.now()); ligaErr = '';
+    if (state.nutri.perdida) { delete state.nutri.perdida; chegou = true; }
+    saveCfg().catch(()=>{});
+    if (chegou) { salvaNutri(); if (state.tab!=='clientes' && !$('#sheet-root').childElementCount) render(); }
+    return true;
+  } catch(e){
+    ligaErr = e.auth ? '' : errMsg(e);
+    if (e.fim && state.nutri && !state.nutri.perdida) { state.nutri.perdida = true; salvaNutri(); }
+    return false;
+  } finally { ligando = false; }
+}
+const linkConvite = id => HOME+'?cliente='+id;
+async function criarLigacao(email, meuNome, ver){
+  const pasta = await ensure('folderId', 'pasta', FOLDER_NAME, 'application/vnd.google-apps.folder');
+  const f = await gfetch(DRIVE+'?fields='+FILE_FIELDS, {method:'POST', body:JSON.stringify({name:'Para a nutricionista - '+meuNome+' (não apagar).json', mimeType:'application/json', parents:[pasta.id], writersCanShare:false, appProperties:{papel:'nutri'}})});
+  const L = {fileId:f.id, email, nome:'', meuNome, ver, aceito:false, vistos:[], planos:[], avisos:[], plano:null, desde:Date.now()};
+  try {
+    const p = pacote(L, {entrada:[]}); p.atualizado = Date.now(); await uploadDoc(f.id, p);
+    L.permId = (await darAcesso(f.id, email, meuNome)).id;
+  } catch(e){ // não deixa um arquivo com dados sobrando pela metade
+    gfetch(DRIVE+'/'+f.id, {method:'DELETE'}).catch(()=>{});
+    if ((e.status===400 || e.status===403) && /recusou/.test(e.message)) throw new Error('O Google não conseguiu compartilhar com esse e-mail. Confira se é o Gmail certo da nutricionista.');
+    throw e;
+  }
+  state.nutri = L; await salvaNutri();
+}
+const darAcesso = (id, email, meuNome) => gfetch(DRIVE+'/'+id+'/permissions?'+new URLSearchParams({sendNotificationEmail:'true', fields:'id', emailMessage:meuNome+' quer que você acompanhe os registros dele(a) no app Prato & Intestino. Abra este link e entre com este mesmo Gmail: '+linkConvite(id)}),
+  {method:'POST', body:JSON.stringify({type:'user', role:'writer', emailAddress:email})});
+async function desfazerLigacao(){
+  const L = state.nutri; if (!L) return;
+  if (!L.perdida) { try { await gfetch(DRIVE+'/'+L.fileId, {method:'DELETE'}); } catch(e){ if (e.status!==404) throw e; } }
+  state.nutri = null; ['ligaMd5','ligaDados','ligaDia'].forEach(k=>delete cfg[k]); await salvaNutri(); saveCfg().catch(()=>{});
+}
+/* ao esconder algo, apaga também as versões antigas do arquivo, que ainda teriam esses dados */
+async function limpaVersoes(id){
+  const r = await gfetch(DRIVE+'/'+id+'/revisions?fields=revisions(id)&pageSize=200'), l = (r.revisions||[]).slice(0,-1);
+  for (const x of l) await gfetch(DRIVE+'/'+id+'/revisions/'+x.id, {method:'DELETE'});
+}
+function verLista(ver, muda){
+  return h('div',{class:'card',style:'margin:0;padding-bottom:4px'}, h('h3',{style:'margin-bottom:6px'},'O que ela pode ver'), VER.map(([k,t])=>{
+    const est = h('span',{class:'muted small'}, ver[k] ? 'Ela vê' : 'Só você vê'), c = h('input',{type:'checkbox','data-ver':k}); c.checked = !!ver[k];
+    c.onchange = () => { ver[k] = c.checked; est.textContent = c.checked ? 'Ela vê' : 'Só você vê'; if (muda) muda(); };
+    return h('label',{class:'verrow'}, c, h('span',{}, t), est); }));
+}
+async function copiaLink(u, frase){
+  if (navigator.share) { try { await navigator.share({text:frase+' '+u}); return; } catch(e){ if (e.name==='AbortError') return; } }
+  try { await navigator.clipboard.writeText(u); toast('Link copiado'); } catch(e){ window.prompt('Copie o link:', u); }
+}
+function precisaEntrar(){ if (!navigator.onLine){ toast('Sem internet agora. Tente quando a conexão voltar.'); return true; } if (!tokenOk()){ login(); return true; } return false; }
+async function openLigar(){
+  if (state.nutri) return openLigacao();
+  if (precisaEntrar()) return;
+  const ver = Object.fromEntries(VER.map(([k])=>[k, k!=='evac']));
+  const mail = h('input',{type:'email',id:'lg-mail',placeholder:'nome@gmail.com',autocomplete:'off',autocapitalize:'none'}), nome = h('input',{type:'text',id:'lg-nome',maxlength:'60',placeholder:'Nome e sobrenome'});
+  nome.value = cfg.nome || ''; const aceito = h('input',{type:'checkbox',id:'lg-ok'});
+  const ir = h('button',{class:'btn primary',onclick:async()=>{
+    const e = mail.value.trim().toLowerCase(), n = nome.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { toast('Digite o Gmail da nutricionista'); return; }
+    if (e===String(cfg.email).toLowerCase()) { toast('Esse é o seu próprio e-mail. Digite o da nutricionista.'); return; }
+    if (!n) { toast('Digite o seu nome'); return; }
+    if (!aceito.checked) { toast('Marque a autorização para enviar'); return; }
+    if (precisaEntrar()) return;
+    ir.disabled = true; ir.textContent = 'Enviando…';
+    try { await criarLigacao(e, n, ver); s.close(); render(); openLigacao(); toast('Convite enviado'); }
+    catch(err){ toast(errMsg(err)); ir.disabled = false; ir.textContent = 'Enviar convite'; }
+  }}, 'Enviar convite');
+  const s = openSheet('Ligar à nutricionista', h('div',{style:'display:flex;flex-direction:column;gap:14px'},
+    h('p',{class:'muted',style:'margin:0'},'Ela acompanha seus registros dos últimos '+LIGA_DIAS+' dias e manda exames e planos para o seu app.'),
+    h('label',{class:'f',for:'lg-mail'},'Gmail da nutricionista', mail), h('label',{class:'f',for:'lg-nome'},'Seu nome, como ela vai ver', nome), verLista(ver),
+    h('label',{class:'verrow',style:'border:0;align-items:flex-start'}, aceito, h('span',{}, 'Autorizo essa pessoa a ver os meus dados de saúde marcados acima.')),
+    h('p',{class:'muted small',style:'margin:0'},'Você muda isso ou desfaz a ligação quando quiser. Fotos e a chave da IA nunca são enviadas.')), [h('button',{class:'btn ghost',onclick:()=>s.close()},'Cancelar'), ir]);
+}
+function openLigacao(){
+  const L = state.nutri, ver = Object.assign({}, L.ver); let certeza = false;
+  const salvar = h('button',{class:'btn primary',onclick:async()=>{
+    const sumiu = VER.some(([k])=>L.ver[k] && !ver[k]);
+    if (JSON.stringify(ver)===JSON.stringify(L.ver)) { s.close(); return; }
+    if (precisaEntrar()) return;
+    salvar.disabled = true; salvar.textContent = 'Salvando…';
+    for (let i=0; (ligando || syncing) && i<80; i++) await sleep(250);
+    const N = state.nutri; if (!N) { s.close(); return; } const antes = N.ver; N.ver = ver;
+    if (!await ligaSync(true)) { if (state.nutri) state.nutri.ver = antes; toast('Não consegui atualizar agora. Nada mudou no que ela vê.'); salvar.disabled = false; salvar.textContent = 'Salvar'; return; }
+    await salvaNutri(); let ok = true; if (sumiu) try { await limpaVersoes(L.fileId); } catch(e){ ok = false; }
+    s.close(); render(); toast(ok ? 'Pronto, atualizado' : 'Atualizado, mas as versões antigas do arquivo não foram apagadas. Ligue e desligue o item para tentar de novo.');
+  }}, 'Salvar');
+  const sair = h('button',{class:'btn danger',onclick:async()=>{
+    if (!certeza) { certeza = true; sair.textContent = 'Toque de novo para desfazer'; return; }
+    if (precisaEntrar()) return; sair.disabled = true;
+    try { await desfazerLigacao(); s.close(); render(); toast('Ligação desfeita'); } catch(e){ toast(errMsg(e)); sair.disabled = false; }
+  }}, 'Desfazer ligação');
+  const s = openSheet('Sua nutricionista', h('div',{style:'display:flex;flex-direction:column;gap:14px'},
+    h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:8px'}, h('h3',{}, quem(L)), L.nome ? h('p',{class:'muted small',style:'margin:0;overflow-wrap:anywhere'}, L.email) : null,
+      h('p',{class:'small',style:'margin:0'+(L.perdida?';color:var(--warn)':'')}, L.perdida ? 'O arquivo desta ligação foi apagado do seu Drive. Desfaça a ligação e convide de novo.' : L.aceito ? 'Ligada ao seu app.' : 'Convite enviado. Ela ainda não abriu o link. Se o e-mail não chegou, mande o link para ela.'),
+      L.aceito || L.perdida ? null : h('button',{class:'btn ghost block',onclick:()=>copiaLink(linkConvite(L.fileId),'Abra este link e entre com o Gmail '+L.email+' para acompanhar meus registros:')},'Mandar o link')),
+    L.perdida ? null : verLista(ver),
+    h('p',{class:'muted small',style:'margin:0'},'Ao desfazer, ela deixa de ver seus registros. Os exames e planos que ela já mandou continuam com você. O que ela já viu ou anotou fora do app não dá para apagar.'), sair),
+    L.perdida ? null : [h('button',{class:'btn ghost',onclick:()=>s.close()},'Cancelar'), salvar]);
+}
+/* avisos na tela Hoje */
+function nutriCards(onde){
+  const L = state.nutri, out = []; if (!L) return out;
+  if (L.plano && (onde==='plano' || !L.plano.adiado)) { const p = L.plano.plan, r = planMeals(p).filter(x=>x.m.passos && x.m.passos.length).length + (p.extras||[]).length;
+    out.push(h('div',{class:'card medlembrete'}, h('h3',{}, quem(L)+' mandou um plano novo'),
+      h('p',{class:'muted small',style:'margin:2px 0 10px'}, (isOptPlan(p) ? p.dias.length+(p.dias.length===1?' refeição':' refeições')+' com opções' : p.dias.length+(p.dias.length===1?' dia':' dias'))+(r ? ' e '+r+(r===1?' receita':' receitas') : '')+'. '+(state.plan && state.plan.dias ? 'Seu plano atual continua valendo até você aceitar.' : 'Ele só passa a valer quando você aceitar.')),
+      h('button',{class:'btn primary block',onclick:openPlanoNovo},'Ver o plano'))); }
+  if (onde!=='plano') (L.avisos||[]).forEach(a=>{
+    const some = () => { L.avisos = L.avisos.filter(x=>x.id!==a.id); salvaNutri(); };
+    out.push(h('div',{class:'card'}, h('h3',{},'Nova bioimpedância'), h('p',{class:'muted small',style:'margin:2px 0 10px'}, quem(L)+' adicionou o exame de '+dataStr(a.at).slice(0,5)+'. Já está em Medidas.'),
+      h('div',{class:'statrow',style:'margin-bottom:10px'}, [['peso','kg'],['pct','%'],['musculo','kg']].filter(([k])=>a.b[k]!=null).map(([k,u])=>h('div',{class:'stat'}, h('b',{}, nf(a.b[k],1)+(u==='%'?'%':' '+u)), h('span',{}, BIO.find(f=>f.k===k).t)))),
+      a.recado ? h('p',{class:'recado'}, a.recado) : null,
+      h('div',{class:'grid2'}, h('button',{class:'btn ghost',onclick:()=>{ some(); state.tab='medidas'; render(); window.scrollTo(0,0); }},'Ver em Medidas'), h('button',{class:'btn ghost',onclick:()=>{ some(); render(); }},'Dispensar')))); });
+  return out;
+}
+function planoLeitura(p){
+  let di = 0; const caixa = h('div',{style:'display:flex;flex-direction:column;gap:12px'}), opt = isOptPlan(p);
+  const draw = () => { const d = p.dias[di]; fill(caixa, h('div',{class:'seg'}, p.dias.map((x,i)=>h('button',{class:'pill','aria-pressed':String(i===di),onclick:()=>{ di=i; draw(); }}, opt ? x.dia : x.dia.slice(0,3)))),
+    d ? h('div',{class:'card',style:'margin:0'}, h('h3',{}, d.dia+(d.horario?' · '+d.horario:'')), d.refeicoes.length ? d.refeicoes.map((m,i)=>h('div',{class:'pmeal'}, h('span',{class:'r'}, opt ? 'Opção '+(i+1) : m.refeicao), h('b',{}, opt ? cleanPrato(m.prato) : m.prato), m.porcao ? h('span',{class:'small'}, m.porcao) : null,
+      m.kcal ? h('span',{class:'small muted'}, nf(m.kcal)+' kcal'+(m.proteina ? ' · '+nf(m.proteina)+' g de proteína' : '')) : null)) : h('p',{class:'muted small',style:'margin:6px 0 0'},'Nada neste dia.')) : null); };
+  draw(); return caixa;
+}
+function openPlanoNovo(){
+  const L = state.nutri, N = L && L.plano; if (!N) return;
+  const fecha = st => { const L = state.nutri; if (!L) return; L.planos = (L.planos||[]).map(q=>q.id===N.id ? Object.assign({}, q, {st}) : q); L.plano = null; };
+  const s = openSheet('Plano novo', h('div',{style:'display:flex;flex-direction:column;gap:12px'},
+    h('p',{class:'muted',style:'margin:0'}, 'Enviado por '+quem(L)+' em '+dataStr(N.em)), N.recado ? h('p',{class:'recado',style:'margin:0'}, N.recado) : null,
+    N.plan.obs ? h('div',{class:'card',style:'margin:0'}, h('h3',{},'Orientações'), h('p',{class:'small',style:'margin:6px 0 0;white-space:pre-line'}, N.plan.obs)) : null, planoLeitura(N.plan),
+    h('p',{class:'muted small',style:'margin:0'}, state.plan && state.plan.dias ? 'O plano atual fica guardado e dá para voltar a ele na aba Plano.' : 'Depois de aceitar, você encontra tudo na aba Plano.')),
+    [h('button',{class:'btn ghost',onclick:()=>{ if (state.nutri && state.nutri.plano) state.nutri.plano.adiado = true; salvaNutri(); s.close(); render(); toast('Ele fica te esperando na aba Plano'); }},'Agora não'),
+     h('button',{class:'btn primary',onclick:()=>{ if (state.plan && state.plan.dias) guardaPlano(state.plan); state.plan = Object.assign(N.plan, {fonte:'nutri', de:quem(L), geradoEm:N.em}); fecha('aceito'); salvaNutri(); savePlanNow(); s.close(); state.tab='plano'; planTab='cardapio'; render(); window.scrollTo(0,0); toast('Plano novo valendo'); }},'Usar este plano')]);
+}
+function guardaPlano(p){ state.planoAntigo = JSON.parse(JSON.stringify(p)); run('savePlanoAntigo', state.planoAntigo); }
+function voltaPlano(){ if (!window.confirm('Voltar ao plano anterior? O atual fica guardado no lugar dele.')) return; const a = state.planoAntigo; guardaPlano(state.plan); state.plan = a; savePlanNow(); render(); toast('Plano anterior de volta'); }
+
+/* ---------- lado da nutricionista ---------- */
+let cliSel = null, rasc = null, rascAberto = false, rascBusy = '', cliDia = null;
+const cliDados = {}, cliErro = {};
+const planoAtual = () => state.tab==='clientes' && rasc ? rasc.plan : state.plan;
+const guardaRasc = () => (rasc ? idb.set('rasc', rasc) : idb.del('rasc')).catch(()=>{});
+const vivo = c => state.clientes.find(y=>y.id===c.id) || c; // a sincronização pode ter trocado o objeto
+const primeiro = n => String(n||'').split(' ')[0];
+const salvaCliente = c => { persistSoon(); return run('saveCliente', c); };
+const idConvite = s => { s = String(s||'').trim(); const m = s.match(/[?&]cliente=([\w-]{10,100})/) || s.match(/^([\w-]{20,100})$/); return m ? m[1] : null; };
+
+/* lê um cliente e entrega o que ainda não chegou ao arquivo dele */
+async function lerCliente(c){
+  try {
+    const r = await ligaArquivo(c.id, d=>{
+      c = vivo(c);
+      const vistos = new Set(lst(d.vistos,400)), tem = new Set(lst(d.entrada,50).map(x=>x.id));
+      const faltam = (c.envios||[]).filter(x=>!vistos.has(x.id) && !tem.has(x.id)), meu = cfg.nome || cfg.email;
+      if (!faltam.length && d.nutri && d.nutri.nome===meu) return null;
+      return Object.assign({}, d, {nutri:{nome:meu}, entrada:lst(d.entrada,50).concat(faltam)});
+    });
+    c = vivo(c); if (!state.clientes.includes(c)) return false;
+    const x = cliDados[c.id] = limpaCliente(r.d), vistos = new Set(lst(r.d.vistos,400)); delete cliErro[c.id];
+    (c.envios||[]).forEach(e=>{ if (vistos.has(e.id) || lst(r.d.entrada,50).some(q=>q.id===e.id)) entregues.add(e.id); });
+    const restam = (c.envios||[]).filter(e=>!vistos.has(e.id));
+    if (restam.length!==(c.envios||[]).length || (x.nome && x.nome!==c.nome)) { c.envios = restam; c.nome = x.nome || c.nome; c.email = x.email || c.email; salvaCliente(c); }
+    idb.set('cli:'+c.id, x).catch(()=>{}); return true;
+  } catch(e){
+    cliErro[c.id] = e.fim ? 'fim' : errMsg(e);
+    if (e.fim) { delete cliDados[c.id]; idb.del('cli:'+c.id).catch(()=>{}); } // perdeu o acesso: apaga a cópia
+    return false;
+  }
+}
+let lendoCli = false;
+async function entregaPendentes(){ for (const c of state.clientes.slice()) if ((c.envios||[]).length && !lendoCli && cliErro[c.id]!=='fim' && (falta(c) || Date.now()-((cliDados[c.id]||{}).lido||0)>60000)) await lerCliente(c); } const entregues = new Set(), falta = c => (c.envios||[]).some(e=>!entregues.has(e.id));
+async function lerClientes(so){
+  if (lendoCli || !state.clientes.length) return;
+  lendoCli = true;
+  try {
+    for (const c of state.clientes) if (!cliDados[c.id]) { const g = await idb.get('cli:'+c.id).catch(()=>null); if (g) cliDados[c.id] = g; }
+    redesenha();
+    if (!navigator.onLine || !tokenOk()) return;
+    for (const c of state.clientes.slice()) { if (so && c.id!==so) continue; if (!so && !falta(c) && cliDados[c.id] && Date.now()-(cliDados[c.id].lido||0)<60000) continue; await lerCliente(c); redesenha(); }
+  } finally { lendoCli = false; }
+}
+/* redesenha só se não for atrapalhar quem está digitando */
+function redesenha(){ const a = document.activeElement; if (state.tab!=='clientes' || rascAberto || $('#sheet-root').childElementCount || (a && a.matches('input,textarea,select'))) return; const y = window.scrollY; render(true); window.scrollTo(0,y); }
+function abrirClientes(id){ state.tab = 'clientes'; cliSel = id || null; cliDia = null; rascAberto = false; render(); window.scrollTo(0,0); lerClientes(); }
+async function envia(c, item){
+  c = vivo(c);
+  c.envios = (c.envios||[]).filter(x=>!(item.tipo==='plano' && x.tipo==='plano')).concat(item); await salvaCliente(c); await persistNow();
+  if (!navigator.onLine || !tokenOk()) return false;
+  for (let i=0; lendoCli && i<40; i++) await sleep(250);
+  return lerCliente(c);
+}
+const avisoEnvio = (ok, c) => toast(ok ? 'Enviado para '+primeiro(c.nome) : 'Guardado aqui. Vai ser enviado quando a conexão voltar.');
+
+/* aceitar o convite: o Google só libera o arquivo de outra pessoa depois que você o escolhe na janela dele */
+async function aceitarConvite(id){
+  if (precisaEntrar()) return;
+  if (state.clientes.some(c=>c.id===id)) { ls.set('convite', null); abrirClientes(id); return; }
+  const diz = h('p',{class:'small',role:'status',style:'margin:0'});
+  const termina = async () => {
+    let r = null; for (let i=0; i<5 && !r; i++) { try { r = await ligaArquivo(id, null); } catch(e){ if (!e.fim || i===4) throw e; await sleep(900); } }
+    const x = limpaCliente(r.d), c = {id, nome:x.nome || 'Cliente', email:x.email, desde:Date.now(), envios:[]};
+    state.clientes = state.clientes.filter(y=>y.id!==id).concat(c); cliDados[id] = x; await salvaCliente(c); ls.set('convite', null); await lerCliente(c);
+    s.close(); abrirClientes(id); toast(vivo(c).nome+' entrou na sua lista');
+  };
+  const ir = h('button',{class:'btn primary',onclick:async()=>{
+    ir.disabled = true; diz.style.color = ''; diz.textContent = 'Abrindo a janela do Google…';
+    try { const ok = await escolheNoGoogle(id); if (!ok) { diz.textContent = 'Você fechou a janela sem escolher o arquivo. Toque em Continuar para tentar de novo.'; ir.disabled = false; return; } diz.textContent = 'Ligando…'; await termina(); }
+    catch(e){ if (e.auth) { login(); return; } diz.textContent = e.fim ? 'O Google não liberou esse convite para '+cfg.email+'. Confira se é o Gmail que a pessoa digitou no convite.' : errMsg(e); diz.style.color = 'var(--warn)'; ir.disabled = false; }
+  }}, 'Continuar');
+  const s = openSheet('Novo cliente', h('div',{style:'display:flex;flex-direction:column;gap:12px'},
+    h('p',{style:'margin:0'},'Uma pessoa quer que você acompanhe os registros dela.'),
+    h('p',{style:'margin:0'},'O Google vai abrir uma janela com um arquivo. Toque nele e depois em "Selecionar". É só desta vez.'),
+    h('p',{class:'muted small',style:'margin:0;overflow-wrap:anywhere'},'Você entrou como '+cfg.email+'. Precisa ser o mesmo Gmail que recebeu o convite.'),
+    h('button',{class:'link',style:'align-self:flex-start',onclick:()=>{ s.close(); login({trocar:true}); }},'Entrar com outra conta'), diz),
+    [h('button',{class:'btn ghost',onclick:()=>{ ls.set('convite', null); s.close(); }},'Agora não'), ir]);
+  ir.disabled = true;
+  try { const m = await fileMeta(id); if (!m) ir.disabled = false; else if (m.ownedByMe) { ls.set('convite', null); s.close(); toast('Esse link é para a sua nutricionista abrir.'); } else { diz.textContent = 'Ligando…'; await termina(); } }
+  catch(e){ ir.disabled = false; diz.textContent = ''; }
+}
+let pickerJs = null;
+function carregaPicker(){
+  return pickerJs || (pickerJs = new Promise((res, rej)=>{ const falha = () => { pickerJs = null; rej(new Error('Não consegui abrir a janela do Google. Confira a internet e tente de novo.')); };
+    const s = document.createElement('script'); s.src = 'https://apis.google.com/js/api.js'; s.onerror = falha; s.onload = () => window.gapi.load('picker', {callback:res, onerror:falha, timeout:15000, ontimeout:falha}); document.head.append(s); }));
+}
+async function escolheNoGoogle(id){
+  await carregaPicker(); const g = window.google.picker;
+  return new Promise(res=>{
+    const vista = new g.DocsView(g.ViewId.DOCS).setFileIds(id).setMode(g.DocsViewMode.LIST);
+    const b = new g.PickerBuilder().setAppId(CLIENT_ID.split('-')[0]).setOAuthToken(cfg.tok).setOrigin(location.origin).setLocale('pt-BR').setTitle('Escolha o arquivo do cliente').addView(vista)
+      .setCallback(r=>{ if (r.action===g.Action.PICKED) { p.dispose && p.dispose(); res((r.docs||[]).some(d=>d.id===id)); } else if (r.action===g.Action.CANCEL) { p.dispose && p.dispose(); res(false); } });
+    if (window.PRATO_API_KEY) b.setDeveloperKey(String(window.PRATO_API_KEY).trim());
+    const p = b.build(); p.setVisible(true);
+  });
+}
+
+function cliStatus(c){
+  const x = cliDados[c.id]; if (cliErro[c.id]==='fim') return 'Ligação desfeita';
+  if ((c.envios||[]).length) return cliErro[c.id] || !navigator.onLine || !tokenOk() ? 'Envio pendente' : 'Enviado, ainda não recebido';
+  if (!x) return cliErro[c.id] ? 'Não consegui abrir' : 'Abrindo…';
+  if (x.planos.some(p=>p.st==='espera')) return 'Plano esperando o aceite';
+  const ult = Math.max(0, ...x.entries.map(e=>e.at), ...x.weights.map(w=>w.at), ...Object.keys(x.water).filter(k=>x.water[k]).map(k=>new Date(k+'T12:00').getTime()).filter(t=>t<=Date.now()+432e5)); if (!ult) return 'Sem registros';
+  const n = Math.round((new Date(dayKey(Date.now())+'T12:00')-new Date(dayKey(ult)+'T12:00'))/864e5);
+  return n<=0 ? 'Registrou hoje' : n===1 ? 'Registrou ontem' : 'Sem registro há '+n+' dias';
+}
+let cliBusca = '';
+function renderClientes(v){
+  const L = state.clientes, largo = window.matchMedia('(min-width:900px)').matches;
+  if (cliSel && !L.some(c=>c.id===cliSel)) cliSel = null;
+  if (!tokenOk() && navigator.onLine) v.append(h('div',{class:'banner'}, 'Sua entrada no Google venceu. ', h('button',{onclick:()=>login()},'Renovar')));
+  const colar = h('input',{type:'text',id:'cl-link',placeholder:'Cole aqui o link do convite',autocomplete:'off'});
+  const convite = h('div',{class:'card',style:'display:flex;flex-direction:column;gap:10px'}, h('h3',{}, L.length ? 'Adicionar cliente' : 'Seus clientes aparecem aqui'),
+    h('p',{class:'muted small',style:'margin:0;overflow-wrap:anywhere'}, 'Peça para a pessoa abrir o app dela, tocar em Configurações, depois em "Ligar à minha nutricionista", e digitar o seu Gmail: '+cfg.email+'. Ela te manda um link. Abra o link ou cole aqui.'),
+    colar, h('button',{class:'btn ghost block',onclick:()=>{ const id = idConvite(colar.value); if (!id) { toast('Cole o link completo do convite'); return; } aceitarConvite(id); }},'Abrir convite'));
+  if (!L.length) { v.append(h('button',{class:'link',style:'margin-bottom:8px',onclick:()=>{ state.tab='hoje'; render(); }},'‹ Voltar ao meu diário'), convite); return; }
+  if (largo && !cliSel) cliSel = L[0].id;
+  const c = L.find(x=>x.id===cliSel);
+  const linhas = h('div',{class:'clilinhas'}); const listar = () => fill(linhas, L.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).filter(x=>normName(x.nome).includes(normName(cliBusca))).map(x=>h('button',{class:'clirow','aria-current':x.id===cliSel?'true':null,onclick:()=>{ cliSel=x.id; cliDia=null; rascAberto=false; render(); window.scrollTo(0,0); lerClientes(); }}, h('b',{}, x.nome), h('span',{}, cliStatus(x)))));
+  const busca = h('input',{type:'text','aria-label':'Buscar cliente',placeholder:'Buscar cliente'}); busca.value = cliBusca; busca.oninput = () => { cliBusca = busca.value; listar(); }; listar();
+  const lado = h('aside',{class:'clilado'}, h('button',{class:'link',style:'align-self:flex-start',onclick:()=>{ state.tab='hoje'; render(); }},'‹ Voltar ao meu diário'), L.length>5 ? busca : null, linhas, h('details',{class:'cliadd',open:cliSel?null:true}, h('summary',{},'+ Adicionar cliente'), convite));
+  const det = h('section',{class:'clidet'}); if (c) (rascAberto && rasc && rasc.cli===c.id ? renderRascunho : renderCliente)(det, c);
+  v.append(h('div',{class:'cligrid'+(c?' aberto':'')}, lado, det));
+}
+function diaResumo(x, k){ const t = {kcal:0,p:0,ref:0}; x.entries.forEach(e=>{ if (e.type==='meal' && dayKey(e.at)===k) { const m = mealTotals(e); t.kcal+=m.kcal; t.p+=m.p; t.ref++; } }); return t; }
+function renderCliente(v, c){
+  const x = cliDados[c.id], err = cliErro[c.id];
+  v.append(h('button',{class:'link sovolta',onclick:()=>{ cliSel=null; render(); window.scrollTo(0,0); }},'‹ Meus clientes'));
+  const tirar = h('button',{class:'link',style:'color:var(--warn)',onclick:async()=>{
+    if (!window.confirm('Tirar '+c.nome+' da sua lista? Você deixa de ver os registros.')) return;
+    if (navigator.onLine && tokenOk()) gfetch(DRIVE+'/'+c.id+'/permissions/'+cfg.uid, {method:'DELETE'}).catch(()=>{});
+    state.clientes = state.clientes.filter(y=>y.id!==c.id); delete cliDados[c.id]; delete cliErro[c.id]; idb.del('cli:'+c.id).catch(()=>{}); if (rasc && rasc.cli===c.id) { rasc = null; guardaRasc(); }
+    run('deleteCliente', c.id); persistSoon(); cliSel = null; render();
+  }}, 'Tirar da lista');
+  if (!x) { v.append(h('h2',{class:'clinome'}, c.nome), h('div',{class:'card'}, h('p',{style:'margin:0 0 8px'}, err==='fim' ? primeiro(c.nome)+' desfez a ligação ou mudou o acesso. Para voltar a acompanhar, peça um convite novo.' : err || 'Buscando os registros…'), err ? tirar : null)); return; }
+  const escondidos = VER.filter(([k])=>!x.ver[k]).map(([,t])=>t.toLowerCase());
+  const temRasc = rasc && rasc.cli===c.id;
+  v.append(h('header',{class:'clihead'}, h('div',{}, h('h2',{class:'clinome'}, c.nome), h('p',{class:'muted small',style:'margin:2px 0 0'}, (x.atualizado ? 'Atualizado em '+dataStr(x.atualizado).slice(0,5)+' às '+hm(x.atualizado) : '')+(escondidos.length ? ' · Não mostra '+escondidos.join(', ') : ''))),
+    h('div',{class:'cliacoes'}, h('button',{class:'btn ghost',onclick:()=>openBio(null, c)},'Adicionar bioimpedância'), h('button',{class:'btn primary',onclick:()=>abreRasc(c)}, temRasc ? 'Continuar o plano' : 'Enviar plano'))));
+  if (err && err!=='fim') v.append(h('p',{class:'small',style:'color:var(--warn);margin:0 0 10px'}, err));
+  const up = x.planos[x.planos.length-1], pend = (c.envios||[]).map(e=>e.tipo==='plano'?'plano':'bioimpedância');
+  if (pend.length) v.append(h('p',{class:'small muted',style:'margin:0 0 10px'}, 'Esperando o app de '+primeiro(c.nome)+' receber: '+pend.join(', ')+'.'));
+  else if (up) v.append(h('p',{class:'small muted',style:'margin:0 0 10px'}, 'Plano de '+dataStr(up.at).slice(0,5)+': '+({aceito:'aceito',espera:'esperando o aceite',trocado:'trocado por outro'}[up.st]||'enviado')+'.'));
+  const dias = lastDays(7), med = [], com = dias.map(k=>diaResumo(x,k)).filter(t=>t.ref);
+  const M = x.metas || {}, stat = (b,s) => med.push(h('div',{}, h('b',{},b), h('span',{},s)));
+  if (x.ver.meal) { if (com.length) { stat(nf(com.reduce((s,t)=>s+t.kcal,0)/com.length)+' kcal', M.kcal ? 'por dia, meta '+nf(M.kcal) : 'por dia'); stat(nf(com.reduce((s,t)=>s+t.p,0)/com.length)+' g', M.p ? 'proteína, meta '+nf(M.p) : 'proteína'); } }
+  if (x.ver.agua) { const a = dias.map(k=>x.water[k]||0).filter(Boolean), cp = M.copo||250; if (a.length) stat(nf(a.reduce((s,n)=>s+n,0)/a.length*cp/1000,1)+' L', M.agua ? 'água, meta '+nf(M.agua*cp/1000,1)+' L' : 'água'); }
+  const em7 = t => x.entries.filter(e=>e.type===t && dias.includes(dayKey(e.at))).length;
+  if (x.ver.treino) { const n = em7('workout'); stat(String(n), n===1?'treino':'treinos'); }
+  if (x.ver.evac) { const n = em7('stool'); stat(String(n), n===1?'evacuação':'evacuações'); }
+  if (x.ver.jejum) { const f = x.fasts.filter(q=>dias.includes(dayKey(q.end))); if (f.length) stat(nf(f.reduce((s,q)=>s+(q.end-q.start)/36e5,0)/f.length,1)+' h', 'jejum médio'); }
+  v.append(h('div',{class:'card'}, h('h3',{},'Últimos 7 dias'), med.length ? h('div',{class:'climed'}, med) : h('p',{class:'muted small',style:'margin:6px 0 0'},'Nada registrado.'), com.length ? h('p',{class:'muted small',style:'margin:10px 0 0'}, 'Médias só dos dias com registro ('+com.length+' de 7 com refeições).') : null));
+  const col = h('div',{class:'clicols'}), esq = h('div',{}), dir = h('div',{}); v.append(col); col.append(esq, dir);
+  const cmp = (tit, defs, lista, un) => { const l = lista.slice(-2), a = l.length>1 ? l[0] : null, b = l[l.length-1];
+    return h('div',{class:'card'}, h('h3',{style:'margin-bottom:6px'},tit), h('table',{class:'biocmp'}, h('thead',{}, h('tr',{}, h('td',{}), a ? h('th',{scope:'col'}, dataStr(a.at).slice(0,5)) : null, h('th',{scope:'col'}, dataStr(b.at).slice(0,5)), a ? h('th',{scope:'col'},'Diferença') : null)),
+      h('tbody',{}, defs.filter(f=>b[f.k]!=null || (a && a[f.k]!=null)).map(f=>{ const u = un || (f.un==='%' ? '%' : f.un==='nível' ? '' : ' '+f.un), q = n => n==null ? '—' : nf(n,1)+u; return h('tr',{}, h('th',{scope:'row'}, f.t), a ? h('td',{}, q(a[f.k])) : null, h('td',{}, q(b[f.k])), a ? h('td',{}, a[f.k]!=null && b[f.k]!=null ? medDiff(Math.round((b[f.k]-a[f.k])*10)/10) : '—') : null); })))); };
+  if (x.ver.bio) esq.append(x.bios.length ? cmp('Bioimpedância', BIO, x.bios) : h('div',{class:'card'}, h('h3',{},'Bioimpedância'), h('p',{class:'muted small',style:'margin:6px 0 0'},'Nenhum exame ainda.')));
+  if (x.ver.medidas) { if (x.weights.length>1) { const lc = lineChart(x.weights.slice(-30).map(w=>({t:w.at,v:w.kg})), {label:'Peso ao longo do tempo'}); esq.append(chartBox('Peso (kg)', null, lc.svg, lc.cap)); } else if (x.weights.length) esq.append(h('div',{class:'card'}, h('h3',{},'Peso'), h('p',{style:'margin:6px 0 0'}, nf(x.weights[0].kg,1)+' kg em '+dataStr(x.weights[0].at))));
+    if (x.measures.length) esq.append(cmp('Medidas com fita', MEDIDAS, x.measures, ' cm')); }
+  const hoje = dayKey(Date.now()), k = cliDia || hoje, anda = n => { const d = new Date(k+'T12:00'); d.setDate(d.getDate()+n); cliDia = dayKey(d.getTime()); const y = window.scrollY; render(); window.scrollTo(0,y); };
+  const doDia = x.entries.filter(e=>dayKey(e.at)===k).sort((a,b)=>a.at-b.at), t = diaResumo(x,k);
+  dir.append(h('div',{class:'card'}, h('div',{class:'card-head'}, h('button',{class:'mini','aria-label':'Dia anterior',onclick:()=>anda(-1)},'‹'), h('div',{style:'text-align:center'}, h('h3',{}, fmtDay(k)), h('span',{class:'muted small'}, [t.ref ? nf(t.kcal)+' kcal · '+nf(t.p)+' g de proteína' : '', x.water[k] ? nf(x.water[k]*(M.copo||250)/1000,2)+' L de água' : ''].filter(Boolean).join(' · '))), h('button',{class:'mini','aria-label':'Próximo dia',disabled:k>=hoje,onclick:()=>anda(1)},'›')),
+    doDia.length ? h('div',{class:'timeline'}, doDia.map(e=>entryCard(e,false))) : h('p',{class:'muted small',style:'margin:8px 0 0;text-align:center'},'Nada registrado neste dia.')));
+  if (x.ver.plano && x.plan && x.plan.dias.length) dir.append(h('details',{class:'card pick'}, h('summary',{}, h('b',{},'Plano que está usando')), h('div',{style:'margin-top:10px'}, planoLeitura(x.plan))));
+  v.append(h('div',{style:'text-align:right'}, tirar));
+}
+function abreRasc(c){ if (rasc && rasc.cli!==c.id && rasc.plan && !window.confirm('Você tem um plano começado para outra pessoa. Começar um novo apaga aquele. Continuar?')) return; if (!rasc || rasc.cli!==c.id) rasc = {cli:c.id, plan:null, recado:''}; rascAberto = true; guardaRasc(); render(); window.scrollTo(0,0); }
+const planoOpcoes = () => ensureIds({fonte:'manual', nome:'', formato:'opcoes', geradoEm:Date.now(), sel:[], ok:[], subs:[], obs:'', dias:['Café da manhã','Almoço','Lanche da tarde','Jantar'].map(dia=>({dia, horario:'', refeicoes:[]}))});
+function renderRascunho(v, c){
+  const x = cliDados[c.id], R = rasc, p1 = primeiro(c.nome);
+  v.append(h('button',{class:'link',onclick:()=>{ rascAberto = false; render(); window.scrollTo(0,0); }},'‹ '+c.nome), h('h2',{class:'clinome',style:'margin:6px 0 12px'},'Novo plano para '+p1));
+  if (rascBusy) { v.append(h('div',{class:'card'}, h('p',{id:'rasc-passo',role:'status',style:'margin:0'}, rascBusy), h('p',{class:'muted small',style:'margin:6px 0 0'},'Deixe esta tela aberta até terminar.'))); return; }
+  if (!R.plan) {
+    const pdf = h('input',{type:'file',accept:'application/pdf',class:'overlay-file','aria-label':'Escolher PDF do plano'});
+    pdf.onchange = async () => {
+      const f = pdf.files[0]; pdf.value = ''; if (!f) return;
+      if (!state.info.hasKey) { toast('Para ler o PDF, cole a sua chave do Gemini nas configurações'); openSettings(); return; }
+      if (f.size>40*1024*1024) { toast('Esse PDF passa de 40 MB. Tente diminuir o arquivo.'); return; }
+      const passo = t => { rascBusy = t; const el = $('#rasc-passo'); if (el) el.textContent = t; };
+      rascBusy = 'Abrindo o PDF…'; render();
+      try { const r = await lerDietaPdf(f, passo); if (rasc===R) { R.plan = r.plan; guardaRasc(); toast('Plano lido. Confira antes de enviar.'); } } catch(e){ toast('Não consegui ler o PDF: '+errMsg(e)); }
+      rascBusy = ''; if (state.tab==='clientes') render();
+    };
+    const op = (t, d, fn, extra) => h(extra ? 'label' : 'button',{class:'opt',style:'position:relative;overflow:hidden',onclick:fn}, h('b',{},t), h('span',{},d), extra);
+    const comeca = p => () => { R.plan = p(); guardaRasc(); render(); };
+    v.append(h('div',{class:'opts'}, op('Importar PDF','A dieta que você já montou em outro programa. A IA lê e você confere.', null, pdf), op('Montar por opções','Cada refeição com uma ou mais opções para a pessoa escolher', comeca(planoOpcoes)), op('Montar por dia da semana','Um cardápio para cada dia', comeca(()=>ensureIds(blankPlan()))),
+      x && x.plan && x.plan.dias.length ? op('Partir do plano atual','Copia o plano que '+p1+' usa hoje para você ajustar', comeca(()=>limpaPlano(x.plan))) : null));
+    return;
+  }
+  const area = (id, lbl, val, set, rows, dica) => { const t = h('textarea',{id,rows:String(rows),placeholder:dica||''}); t.value = val||''; t.oninput = () => { set(t.value); guardaRasc(); }; return h('label',{class:'f',for:id,style:'margin-bottom:12px'}, lbl, t); };
+  v.append(area('rs-rec','Recado que vai junto (opcional)', R.recado, t=>R.recado=t, 3), area('rs-obs','Orientações gerais do plano (opcional)', R.plan.obs, t=>R.plan.obs=t, 3,'Ex.: beber água ao longo do dia, horários, o que evitar'));
+  planCards(v, R.plan, true);
+  const n = planMeals(R.plan).length;
+  const mandar = h('button',{class:'btn primary',onclick:async()=>{
+    if (!planMeals(R.plan).length) { toast('Adicione pelo menos uma refeição'); return; }
+    mandar.disabled = true; mandar.textContent = 'Enviando…';
+    const plan = limpaPlano(R.plan); plan.dias = plan.dias.filter(d=>d.refeicoes.length);
+    const ok = await envia(c, {id:uid(), tipo:'plano', em:Date.now(), recado:txt(R.recado.trim(),600), plan}); rasc = null; rascAberto = false; guardaRasc(); render(); window.scrollTo(0,0); avisoEnvio(ok, c);
+  }}, 'Enviar para '+p1);
+  v.append(h('div',{class:'rascpe'}, h('button',{class:'btn ghost',onclick:()=>{ if (!window.confirm('Descartar este plano e começar de novo?')) return; R.plan = null; guardaRasc(); render(); }},'Descartar'), mandar), h('p',{class:'muted small',style:'text-align:center;margin:8px 0 0'}, (n ? n+(n===1?' refeição. ':' refeições. ') : '')+'O plano de '+p1+' só muda quando ele for aceito no app.'));
+}
+
 /* ================= configurações ================= */
 function openSettings(){
   const p = Object.assign({copoMl:250, jejumH:16, avisoJejum:true}, P());
@@ -2960,6 +3476,11 @@ function openSettings(){
     h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:10px'}, h('h3',{},'Metas'),
       h('p',{class:'muted small',style:'margin:0'}, nf(goals().kcal)+' kcal · P '+goals().p+'g · C '+goals().c+'g · G '+goals().g+'g · Fibras '+goals().f+'g · '+goals().agua+' copos de água'),
       h('button',{class:'btn ghost block',onclick:()=>{ s.close(); openOnboarding(true); }},'Recalcular ou ajustar metas')),
+    h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:10px'}, h('h3',{},'Nutricionista'),
+      h('p',{class:'muted small',style:'margin:0'}, state.nutri ? (state.nutri.perdida ? 'A ligação com '+quem(state.nutri)+' parou.' : state.nutri.aceito ? 'Ligada a '+quem(state.nutri)+'.' : 'Convite enviado para '+quem(state.nutri)+'.') : 'Ela acompanha seus registros e manda exames e planos para o seu app. Você escolhe o que mostrar.'),
+      ligaErr && state.nutri && !state.nutri.perdida ? h('p',{class:'small',style:'margin:0;color:var(--warn)'}, 'Ligação: '+ligaErr) : null,
+      h('button',{class:'btn ghost block',onclick:()=>{ s.close(); openLigar(); }}, state.nutri ? 'Ver ou mudar a ligação' : 'Ligar à minha nutricionista'),
+      h('button',{class:'link',style:'align-self:flex-start',onclick:()=>{ s.close(); abrirClientes(); }}, state.clientes.length ? 'Ver meus clientes' : 'Sou nutricionista: acompanhar clientes')),
     h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:10px'}, h('h3',{},'Água e jejum'),
       h('div',{class:'grid2'}, h('label',{class:'f',for:'st-copo'},'Tamanho do copo (ml)',copo), h('label',{class:'f',for:'st-jejum'},'Meta de jejum (horas)',jej)), aviso, saveOpts),
     h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:10px'}, h('h3',{},'Lembretes'),
