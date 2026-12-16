@@ -232,6 +232,7 @@ textarea{resize:none}
 .item{border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:4px}
 .item .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .item .top b{font-weight:600}
+.item .top .nums{white-space:nowrap;flex:none}
 .item .nums{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .totals{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}
 .totals div{background:var(--surface-2);border-radius:10px;padding:6px 2px}
@@ -312,6 +313,7 @@ textarea{resize:none}
 <div id="sheet-root"></div>
 
 <script src="config.js"></script>
+<script src="alimentos.js"></script>
 <script>
 (() => {
 /* ================= utilidades ================= */
@@ -1474,10 +1476,151 @@ function itemsFromAI(list){
   return (Array.isArray(list)?list:[]).filter(i=>i&&i.nome).map(i=>({nome:String(i.nome).slice(0,80), quantidade:String(i.quantidade||'').slice(0,40),
     kcal:Math.round(+i.kcal||0), p:Math.round((+i.proteina||+i.p||0)*10)/10, c:Math.round((+i.carboidratos||+i.c||0)*10)/10, g:Math.round((+i.gorduras||+i.g||0)*10)/10, f:Math.round((+i.fibras||+i.f||0)*10)/10}));
 }
+/* ================= repertório: calcula sem IA =================
+   Ordem: o que você já registrou (com as suas correções) > lista do dia a dia com medidas caseiras > busca na TACO.
+   Só responde sozinho quando entende o texto inteiro; qualquer palavra desconhecida passa para a IA. */
+const MED = { un: ['unidade', 'unidades'], ft: ['fatia', 'fatias'], cs: ['colher de sopa', 'colheres de sopa'], cc: ['colher de chá', 'colheres de chá'], csv: ['colher de servir', 'colheres de servir'], co: ['concha', 'conchas'], es: ['escumadeira', 'escumadeiras'],
+  xi: ['xícara', 'xícaras'], cp: ['copo', 'copos'], pd: ['pedaço', 'pedaços'], fi: ['filé', 'filés'], lt: ['lata', 'latas'], po: ['pote', 'potes'], pu: ['punhado', 'punhados'], pr: ['porção', 'porções'], pt: ['prato', 'pratos'], pg: ['pegador', 'pegadores'], ds: ['dose', 'doses'], ba: ['barra', 'barras'], fio: ['fio', 'fios'], ponta: ['ponta de faca', 'pontas de faca'] };
+const UNITS = [['colher de sopa cheia', 'cs'], ['colher de sopa', 'cs'], ['colher cheia', 'cs'], ['colher de cha', 'cc'], ['colher de cafe', 'cc'], ['colherinha', 'cc'], ['colher de servir', 'csv'], ['colher de arroz', 'csv'], ['colher', 'cs'], ['concha', 'co'], ['escumadeira', 'es'], ['xicara de cha', 'xi'], ['xicara', 'xi'], ['copo americano', 'cp'], ['copo', 'cp'],
+  ['fatia', 'ft'], ['unidade', 'un'], ['pedaco', 'pd'], ['file', 'fi'], ['lata', 'lt'], ['latinha', 'lt'], ['pote', 'po'], ['potinho', 'po'], ['punhado', 'pu'], ['porcao', 'pr'], ['prato', 'pt'], ['pegador', 'pg'], ['dose', 'ds'], ['scoop', 'ds'], ['barra', 'ba'], ['fio', 'fio'], ['ponta de faca', 'ponta']].map(([a, u]) => [a.split(' '), u]);
+const NUMS = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, meia: .5, meio: .5 };
+const SIZE = { pequeno: .75, pequena: .75, medio: 1, media: 1, grande: 1.3 };
+const SKIP = new Set('e com mais tambem de do da eu hoje agora comi tomei bebi almocei jantei lanchei foi no na o a os as meu minha depois almoco jantar lanche ceia'.split(' '));
+const plain = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function rSing(w) {
+  if (w.length < 4 || SKIP.has(w) || w in NUMS || !w.endsWith('s')) return w;
+  return w.replace(/(oes|aes)$/, 'ao').replace(/eis$/, 'el').replace(/ais$/, 'al').replace(/ns$/, 'm').replace(/([zr])es$/, '$1').replace(/s$/, '');
+}
+const words = t => plain(t).replace(/½/g, ' 1/2 ').replace(/(\d),(\d)/g, '$1.$2').replace(/(\d)\s*\/\s*(\d)/g, '$1/$2').replace(/(\d)([a-z])/g, '$1 $2').replace(/cafe da manha|lanche da (manha|tarde)/g, ' ')
+  .replace(/[,;:\n+!]|\.(?!\d)/g, ' | ').replace(/[^a-z0-9|./ ]/g, ' ').split(/\s+/).filter(Boolean).map(rSing);
+const nameKey = t => words(t).filter(w => w !== '|').join(' ');
+const FOODS = (window.PRATO_BASE || []).map(b => ({ nomes: b[0].split(','), nome: b[1], por100: b.slice(2, 7), med: b[7], n: b[8], u: b[9], ml: !!b[10] }));
+const TACO = (window.PRATO_TACO || []).map(t => ({ nome: t[0], por100: t.slice(1, 6), med: {}, taco: true }));
+const FOODKEY = new Map(); FOODS.forEach(f => { f.nomes.concat(f.nome).forEach(a => { const k = nameKey(a); if (!FOODKEY.has(k)) FOODKEY.set(k, f); }); });
+const unitTxt = (n, u) => nf(n, 2) + ' ' + MED[u][n > 1 ? 1 : 0];
+const gramsOf = it => { if (+it.gr > 0) return +it.gr; const m = String(it.quantidade || '').replace(/(\d),(\d)/g, '$1.$2').match(/(\d+(?:\.\d+)?)\s*(g|ml|gramas?)\b/i); return m ? +m[1] : 0; };
+const isMl = it => /\d\s*ml\b/i.test(it.quantidade || '');
+const qtyTxt = (gr, ml, n, u) => (u ? unitTxt(n, u) + ' (' : '') + nf(gr, gr < 10 ? 1 : 0) + (ml ? ' ml' : ' g') + (u ? ')' : '');
+function fromFood(f, gr, n, u) { const k = gr / 100, r = v => Math.round(v * k * 10) / 10; return { nome: f.nome, quantidade: qtyTxt(gr, f.ml, n, u), kcal: Math.round(f.por100[0] * k), p: r(f.por100[1]), c: r(f.por100[2]), g: r(f.por100[3]), f: r(f.por100[4]), gr }; }
+function scaled(it, k, quantidade, gr) { const r = v => Math.round((+v || 0) * k * 10) / 10; return { nome: it.nome, quantidade, kcal: Math.round((+it.kcal || 0) * k), p: r(it.p), c: r(it.c), g: r(it.g), f: r(it.f), gr: gr || undefined }; }
+/* o que a pessoa já registrou: vale sempre o registro mais recente de cada alimento */
+let learnedFor = null, learnedMap = new Map();
+function learned() {
+  if (learnedFor === state.entries) return learnedMap;
+  learnedFor = state.entries; learnedMap = new Map();
+  [...state.entries].sort((a, b) => b.at - a.at).forEach(e => { if (e.type === 'meal' && !e.pendente) (e.items || []).forEach(it => { const k = nameKey(it.nome); if (k && it.kcal > 0 && k !== 'novo item' && !learnedMap.has(k)) learnedMap.set(k, it); }); });
+  return learnedMap;
+}
+const seqAt = (w, i, s) => s.every((x, j) => w[i + j] === x);
+// "colher de arroz/café" só é medida quando vem outro alimento depois ("1 colher de arroz de feijão")
+function unitAt(w, i) { let b = null; UNITS.forEach(([s, u]) => { if (seqAt(w, i, s) && !(/^(arroz|cafe)$/.test(s[2] || '') && w[i + 3] !== 'de') && (!b || s.length > b.len)) b = { u, len: s.length }; }); return b; }
+function foodAt(w, i) {
+  const L = learned(); let k = '', best = null;
+  for (let j = i; j < w.length && j < i + 9 && w[j] !== '|'; j++) { k += (k ? ' ' : '') + w[j]; const f = FOODKEY.get(k), it = L.get(k) || (f && L.get(nameKey(f.nome))); if (it || f) best = { it, f, len: j - i + 1 }; }
+  return best;
+}
+function numAt(w, i) {
+  const t = w[i]; if (t == null) return null; let n = null, len = 1;
+  if (/^\d+\/\d+$/.test(t)) { const [a, b] = t.split('/'); n = b > 0 ? a / b : null; } else if (/^\d+(\.\d+)?$/.test(t)) n = +t; else if (t in NUMS) n = NUMS[t];
+  if (n == null) return null;
+  if (n >= 1 && w[i + 1] === 'e' && (w[i + 2] === 'meia' || w[i + 2] === 'meio') && !foodAt(w, i + 3)) { n += .5; len = 3; }
+  return { n, len };
+}
+/* quantidade escrita → gramas (ou ml): peso direto, medida caseira ou só o número */
+function qtyAt(w, i) {
+  const q = numAt(w, i); if (!q) return null; let j = i + q.len; const t = w[j];
+  const peso = { g: 1, gr: 1, grama: 1, ml: 1, kg: 1000, quilo: 1000, l: 1000, litro: 1000 }[t];
+  if (peso) return { gr: q.n * peso, len: j + 1 - i };
+  const u = foodAt(w, j) ? null : unitAt(w, j); if (u) { j += u.len; const meia = w[j] === 'e' && (w[j + 1] === 'meia' || w[j + 1] === 'meio') && (w[j + 2] === 'de' || w[j + 2] == null || w[j + 2] === '|'); return { n: q.n + (meia ? .5 : 0), u: u.u, len: j + (meia ? 2 : 0) - i }; }
+  return { n: q.n, len: j - i };
+}
+const SOLTO = ['un', 'fi', 'lt', 'po', 'cp', 'xi', 'ds', 'pt']; // "2 cafés", "1 iogurte": número sem medida
+function build(m, q) { // devolve o item, ou null se não der para saber a quantidade
+  const { it, f } = m; let gr = null, n, u;
+  if (q && q.gr) gr = q.gr;
+  else if (q && f) { u = q.u || (f.med.un ? 'un' : SOLTO.includes(f.u) ? f.u : null); if (q.u === 'pr' && !f.med.pr) { u = f.u; n = q.n * f.n; } else n = q.n; if (u && f.med[u]) gr = n * f.med[u]; if (!q.u && n > 30) gr = null; }
+  if (it) {
+    if (!q) return Object.assign({}, it, { media: true });
+    const g0 = gramsOf(it);
+    if (gr && g0) return scaled(it, gr / g0, qtyTxt(gr, isMl(it), n, u), gr);
+    if (q.n) { const a = qtyAt(words(it.quantidade), 0); if (a && a.n && (a.u || 'un') === (q.u || 'un')) return scaled(it, q.n / a.n, q.u ? unitTxt(q.n, q.u) : nf(q.n, 2) + ' un.', g0 ? g0 * q.n / a.n : 0); }
+  }
+  if (!f) return null;
+  if (!q) { n = f.n; u = f.u; gr = n * f.med[u]; return Object.assign(fromFood(f, gr, n, u), { media: true }); }
+  return gr ? fromFood(f, gr, n, u) : null;
+}
+function readMeal(text) {
+  const w = words(text), items = [], falta = []; let i = 0;
+  const livre = k => k >= w.length || w[k] === '|' || w[k] === 'e' || w[k] === 'com' || w[k] === 'mais';
+  while (i < w.length) {
+    if (w[i] === '|' || (SKIP.has(w[i]) && !foodAt(w, i))) { i++; continue; }
+    const ini = i; let q = qtyAt(w, i), tam = 1;
+    if (q) i += q.len;
+    if (w[i] in SIZE) { tam = SIZE[w[i]]; i++; }
+    if (q && w[i] === 'de') i++;
+    const m = foodAt(w, i);
+    if (m) {
+      i += m.len;
+      if (w[i] in SIZE) { tam *= SIZE[w[i]]; i++; }
+      if (!q) { const d = qtyAt(w, i); if (d && (d.gr || d.u) && livre(i + d.len)) { q = d; i += d.len; } }
+      let x = build(m, q);
+      if (x && tam !== 1) { const g = gramsOf(x) * tam; x = scaled(x, tam, g ? qtyTxt(g, isMl(x)) + (tam < 1 ? ', pequeno' : ', grande') : x.quantidade, g); }
+      if (x) { items.push(x); if (w[i] === 'de' || (!livre(i) && !qtyAt(w, i) && !SKIP.has(w[i]) && !foodAt(w, i))) { /* "frango frito", "pão de batata": o resto muda o alimento */ items.pop(); while (i < w.length && !livre(i)) i++; falta.push(w.slice(ini, i).join(' ')); } continue; }
+    }
+    while (i < w.length && !livre(i)) i++;
+    if (i === ini) i++;
+    falta.push(w.slice(ini, i).join(' '));
+  }
+  return { items, falta };
+}
+const textKey = nameKey;
+const sameText = t => { const k = textKey(t); return [...state.entries].sort((a, b) => b.at - a.at).find(e => e.type === 'meal' && e.texto === k && (e.items || []).length && !e.pendente); };
+/* refeições que se repetem, para registrar com um toque */
+function usualMeals(meal) {
+  const de = Date.now() - 60 * 864e5, g = new Map();
+  state.entries.forEach(e => { if (e.type !== 'meal' || e.meal !== meal || e.at < de || !(e.items || []).length || e.pendente) return; const k = e.items.map(i => nameKey(i.nome)).sort().join('|'), x = g.get(k); if (!x) g.set(k, { n: 1, e }); else { x.n++; if (e.at > x.e.at) x.e = e; } });
+  return [...g.values()].sort((a, b) => b.n - a.n || b.e.at - a.e.at).slice(0, 4).map(x => x.e);
+}
+function searchFoods(q) {
+  const t = words(q).filter(x => x !== '|' && x !== 'de'); if (!t.length) return [];
+  const pts = nome => { const ws = words(nome); let s = 0; for (const x of t) { const j = ws.findIndex(y => y.startsWith(x)); if (j < 0) return -1; s += (ws[j] === x ? 4 : 2) + (j === 0 ? 3 : 0); } return s - ws.length * .3; };
+  const out = [], vistos = new Set(); const add = (nome, s, o) => { const k = nameKey(nome); if (s >= 0 && !vistos.has(k)) { vistos.add(k); out.push(Object.assign({ s }, o)); } };
+  learned().forEach(it => add(it.nome, pts(it.nome), { it, f: FOODKEY.get(nameKey(it.nome)), seu: true }));
+  FOODS.forEach(f => add(f.nome, Math.max(...f.nomes.concat(f.nome).map(pts)), { f }));
+  TACO.forEach(f => add(f.nome, pts(f.nome) - 3, { f }));
+  return out.sort((a, b) => b.s - a.s).slice(0, 8);
+}
+/* escolha de quantidade: número + medida, com a conta na hora */
+function qtyPicker({ med, ml, n, u, gr, calc, ok, okTxt, cancel }) {
+  const us = ['g'].concat(Object.keys(med || {})); let un = u || 'g', v = u ? n : Math.round(gr || 100);
+  const inp = h('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', value: v, 'aria-label': 'Quantidade', style: 'width:96px;flex:none' });
+  const box = h('div', { class: 'seg' }), res = h('div', { class: 'nums', style: 'font-size:13px' });
+  const now = () => { const x = +inp.value || 0; return un === 'g' ? { gr: x } : { gr: x * med[un], n: x, u: un }; };
+  const draw = () => { box.replaceChildren(...us.map(k => h('button', { class: 'pill', 'aria-pressed': String(k === un), onclick: () => { const g = now().gr; un = k; inp.value = k === 'g' ? Math.round(g) : Math.max(.5, Math.round(g / med[k] * 2) / 2); draw(); } }, k === 'g' ? (ml ? 'ml' : 'gramas') : MED[k][0]))); const q = now(), it = calc(q); res.textContent = nf(it.kcal) + ' kcal · P ' + nf(it.p, 1) + 'g · C ' + nf(it.c, 1) + 'g · G ' + nf(it.g, 1) + 'g' + (q.u ? ' · ' + nf(q.gr) + (ml ? ' ml' : ' g') : ''); };
+  inp.oninput = draw; draw();
+  return h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('div', { style: 'display:flex;gap:8px;align-items:center' }, inp, res), box,
+    h('div', { class: 'seg' }, h('button', { class: 'btn primary', style: 'min-height:42px;padding:8px 18px', onclick: () => { const q = now(); if (!(q.gr > 0)) { toast('Digite a quantidade'); return; } ok(calc(q)); } }, okTxt), h('button', { class: 'btn ghost', style: 'min-height:42px;padding:8px 18px', onclick: cancel }, 'Cancelar')));
+}
+function foodFinder(add, close) {
+  const box = h('div', { class: 'card', style: 'margin:0;display:flex;flex-direction:column;gap:8px' }), list = h('div', {});
+  const inp = h('input', { type: 'text', id: 'busca-alimento', placeholder: 'Ex.: mamão, frango, iogurte', autocomplete: 'off', 'aria-label': 'Buscar alimento' });
+  const draw = () => { const r = searchFoods(inp.value);
+    list.replaceChildren(...(r.length ? r.map(x => { const nome = x.it ? x.it.nome : x.f.nome; return h('button', { class: 'recipe-row', onclick: () => pick(x) }, h('span', {}, h('b', { style: 'font-weight:600' }, nome), h('span', { class: 'small muted' }, x.it ? 'Seu último registro: ' + (x.it.quantidade || '1 porção') + ' · ' + nf(x.it.kcal) + ' kcal' : nf(x.f.por100[0]) + ' kcal em 100 ' + (x.f.ml ? 'ml' : 'g'))), x.seu ? h('span', { class: 'chip badge' }, 'seu') : null); })
+      : [h('p', { class: 'muted small', style: 'margin:4px 0' }, inp.value.trim() ? 'Não achei. Tente outro nome, escreva para a IA ou adicione à mão.' : 'Procure pelos seus alimentos e pela tabela brasileira TACO (Unicamp).')])); };
+  const pick = x => { const g0 = x.it ? gramsOf(x.it) : 0;
+    if (x.it && !g0) { add(Object.assign({}, x.it)); return; }
+    const f = x.f, med = (f && f.med) || {};
+    box.replaceChildren(h('b', {}, x.it ? x.it.nome : f.nome), qtyPicker({ med, ml: x.it ? isMl(x.it) : f.ml, n: x.it ? null : f.n, u: x.it ? null : f.u, gr: g0 || 100,
+      calc: q => x.it ? scaled(x.it, q.gr / g0, qtyTxt(q.gr, isMl(x.it), q.n, q.u), q.gr) : fromFood(f, q.gr, q.n, q.u), ok: add, okTxt: 'Adicionar', cancel: () => start() })); };
+  const start = () => { box.replaceChildren(h('div', { style: 'display:flex;gap:8px;align-items:center' }, inp, h('button', { class: 'x', 'aria-label': 'Fechar busca', onclick: close }, '×')), list); draw(); };
+  inp.oninput = draw; start(); setTimeout(() => { inp.focus({ preventScroll: true }); box.scrollIntoView({ block: 'start' }); }, 30); setTimeout(() => { if (box.isConnected) box.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 700); // depois que o teclado abre
+  return box;
+}
 function openMeal(existing, preset){
   const draft = existing ? JSON.parse(JSON.stringify(existing)) : {type:'meal', at:Date.now(), meal:guessMeal(Date.now()), items:[], resumo:'', nota:'', photos:[], selos:[], score:null, reacao:''};
   if (preset){ draft.items = itemsFromAI([preset.item]); draft.resumo = preset.item.nome; if (preset.meal && MEALS.includes(preset.meal)) draft.meal = preset.meal; }
   const newPhotos = []; let pending = []; let busy = false; const transcript = [];
+  let finder = null, semIA = false;
   const chat = h('div',{class:'chat'}); const draftBox = h('div',{class:'draft'});
   const when = h('input',{type:'datetime-local',id:'meal-when',value:toLocalInput(draft.at)});
   when.onchange = () => { draft.at = fromLocalInput(when.value)||draft.at; };
@@ -1507,7 +1650,7 @@ function openMeal(existing, preset){
     saveBtn.disabled = true; saveBtn.textContent = 'Salvando…';
     if (!draft.items.length && !draft.pendente && newPhotos.length && (!navigator.onLine || !cfg)) draft.pendente = {texto: transcript.slice()};
     const entry = {id:(existing&&existing.id) || uid(), type:'meal', at:draft.at, meal:draft.meal, resumo:draft.resumo||'', items:draft.items, selos:draft.selos||[], score:draft.score||'', planRef:(existing&&existing.planRef)||null,
-      nota:(draft.nota||'').trim(), pendente: draft.pendente || (existing && existing.pendente) || null};
+      texto: transcript.length===1 && !newPhotos.length && draft.items.length ? textKey(transcript[0]) : (transcript.length || newPhotos.length ? '' : (existing&&existing.texto)||''), nota:(draft.nota||'').trim(), pendente: draft.pendente || (existing && existing.pendente) || null};
     if (entry.pendente && newPhotos.length) { try { await idb.set('img:'+entry.id, newPhotos.slice(-3).map(p=>p.full)); } catch(e){} }
     const saved = await saveEntry(entry);
     if (saved){ saved.reacao = draft.reacao; s.close(); toast(saved.pendente ? 'Refeição salva. Calculo as calorias quando a internet voltar.' : 'Refeição salva · '+nf(mealTotals(saved).kcal)+' kcal'); }
@@ -1519,7 +1662,7 @@ function openMeal(existing, preset){
     const view = () => row.replaceChildren(
       h('div',{class:'top'}, h('b',{}, it.nome, it.quantidade?h('span',{class:'muted',style:'font-weight:400'},' · '+it.quantidade):null), h('span',{class:'nums'}, nf(it.kcal)+' kcal')),
       h('div',{class:'nums'}, 'P '+nf(it.p,1)+'g · C '+nf(it.c,1)+'g · G '+nf(it.g,1)+'g · Fibra '+nf(it.f,1)+'g'),
-      h('div',{class:'seg'}, h('button',{class:'chip',onclick:edit},'corrigir valores'), h('button',{class:'chip',onclick:()=>{draft.items.splice(i,1);drawDraft();}},'remover')));
+      h('div',{class:'seg'}, gramsOf(it) ? h('button',{class:'chip',onclick:qty},'mudar quantidade') : null, h('button',{class:'chip',onclick:edit},'corrigir valores'), h('button',{class:'chip',onclick:()=>{draft.items.splice(i,1);drawDraft();}},'remover')));
     const edit = () => {
       const fld = (k, lbl, step='1') => { const inp=h('input',{type:'number',inputmode:'decimal',step,min:'0',value:it[k],'aria-label':lbl}); inp.oninput=()=>{it[k]=+inp.value||0;}; return h('label',{class:'f',style:'font-size:11px;font-weight:600;text-align:center'},lbl,inp); };
       const nome = h('input',{type:'text',value:it.nome,'aria-label':'Alimento'}); nome.oninput=()=>it.nome=nome.value;
@@ -1527,8 +1670,11 @@ function openMeal(existing, preset){
       row.replaceChildren(h('div',{class:'grid2'},nome,qt), h('div',{class:'grid4'}, fld('kcal','Kcal'), fld('p','Prot.','0.1'), fld('c','Carb.','0.1'), fld('g','Gord.','0.1')),
         h('div',{class:'grid4'}, fld('f','Fibra','0.1')), h('button',{class:'chip',onclick:()=>drawDraft()},'pronto'));
     };
+    const qty = () => { const g0 = gramsOf(it), f = FOODKEY.get(nameKey(it.nome)), ml = isMl(it), base = Object.assign({}, it);
+      row.replaceChildren(h('b',{}, it.nome), qtyPicker({med:f?f.med:{}, ml, gr:g0, calc:q=>scaled(base, q.gr/g0, qtyTxt(q.gr, ml, q.n, q.u), q.gr), okTxt:'Pronto', cancel:()=>drawDraft(), ok:x=>{ draft.items[i]=x; drawDraft(); }})); };
     view(); return row;
   }
+  function addItem(x){ delete x.media; draft.items.push(x); draft.resumo = draft.resumo ? (draft.resumo+', '+x.nome).slice(0,120) : x.nome; draft.pendente = null; finder = null; drawDraft(); }
   function drawDraft(){
     const t = mealTotals(draft);
     const thumbs = newPhotos.map(p=>p.thumb);
@@ -1537,23 +1683,43 @@ function openMeal(existing, preset){
       h('div',{class:'seg'}, MEALS.map(m=>h('button',{class:'pill','aria-pressed':String(draft.meal===m),onclick:()=>{draft.meal=m;drawDraft();}},m))),
       draft.resumo ? h('div',{style:'font-weight:600'},draft.resumo) : h('div',{class:'muted'},'Escreva ou fotografe o prato ou o rótulo. Os itens, calorias e macros aparecem aqui.'),
       draft.items.length ? h('div',{class:'totals'}, h('div',{},h('b',{},nf(t.kcal)),h('span',{},'kcal')), h('div',{},h('b',{},nf(t.p)),h('span',{},'prot. g')), h('div',{},h('b',{},nf(t.c)),h('span',{},'carb. g')), h('div',{},h('b',{},nf(t.g)),h('span',{},'gord. g'))) : null,
+      !draft.items.length && !existing && !newPhotos.length && !finder ? usual() : null,
       draft.items.map(itemRow),
-      h('button',{class:'chip',style:'align-self:flex-start',onclick:()=>{draft.items.push({nome:'Novo item',quantidade:'',kcal:0,p:0,c:0,g:0,f:0}); drawDraft(); draftBox.querySelectorAll('.item .chip')[draftBox.querySelectorAll('.item').length*2-2].click();}},'+ adicionar item à mão'),
+      finder,
+      semIA && draft.items.length && state.info.hasKey && navigator.onLine ? h('button',{class:'link',style:'align-self:flex-start',onclick:()=>send(true)},'Conferir com a IA') : null,
+      h('div',{class:'seg'}, finder ? null : h('button',{class:'chip badge',onclick:()=>{ finder = foodFinder(addItem, ()=>{finder=null;drawDraft();}); drawDraft(); }},'🔍 buscar alimento'), h('button',{class:'chip',onclick:()=>{draft.items.push({nome:'Novo item',quantidade:'',kcal:0,p:0,c:0,g:0,f:0}); drawDraft(); [...draftBox.querySelectorAll('.item .chip')].filter(b=>b.textContent==='corrigir valores').pop().click();}},'+ adicionar à mão')),
       (draft.selos&&draft.selos.length) ? h('div',{class:'chips'}, draft.selos.map(sl=>h('button',{class:'chip badge',onclick:()=>toast(sl.porque||sl.nome)},'🏅 '+sl.nome))) : null,
       thumbs.length ? h('div',{class:'thumbs'}, thumbs.map(t=>h('img',{src:t,alt:'Foto da refeição'}))) : null,
       thumbs.length ? h('p',{class:'muted small',style:'margin:0'},'As fotos servem só para a IA ler e são apagadas depois do cálculo.') : null,
       draft.pendente ? h('span',{class:'chip pend',style:'align-self:flex-start'},'Calorias serão calculadas quando a internet voltar') : null);
     saveBtn.disabled = !(draft.items.length || draft.resumo || thumbs.length || pending.length);
   }
+  function usual(){ const l = usualMeals(draft.meal); if (!l.length) return null;
+    return h('div',{style:'display:flex;flex-direction:column;gap:6px'}, h('div',{class:'small muted'},'Repetir uma refeição sua'), l.map(e=>h('button',{class:'opt',onclick:()=>{ draft.items = JSON.parse(JSON.stringify(e.items)); draft.resumo = e.resumo||''; draft.score = e.score||null; draft.selos = e.selos||[]; draft.pendente = null; drawDraft(); }}, h('b',{style:'font-weight:600;font-size:15px'}, e.resumo || e.items.map(i=>i.nome).join(', ').slice(0,80)), h('span',{}, nf(mealTotals(e).kcal)+' kcal · '+e.items.length+(e.items.length>1?' itens':' item'))))); }
+  function semIa(text){ // true = resolvido pelo repertório
+    const igual = draft.items.length ? null : sameText(text);
+    if (igual){ draft.items = JSON.parse(JSON.stringify(igual.items)); draft.resumo = igual.resumo||''; draft.score = igual.score||null; draft.selos = igual.selos||[]; draft.pendente = null; semIA = true;
+      addBubble('ai','Igual ao que você registrou em '+dataStr(igual.at)+'. Usei os mesmos valores, sem gastar a IA.'); return true; }
+    const r = readMeal(text), podeIA = state.info.hasKey && navigator.onLine && cfg; if (!r.items.length) return false;
+    const tem = new Set(draft.items.map(i=>nameKey(i.nome)));
+    if (r.falta.length && (podeIA || !navigator.onLine)) return false;
+    if (podeIA && r.items.some(i=>tem.has(nameKey(i.nome)))) return false; // "2 ovos" de novo pode ser correção: a IA entende
+    const medias = r.items.filter(i=>i.media).map(i=>i.nome); r.items.forEach(i=>delete i.media);
+    draft.items.push(...r.items); draft.resumo = [draft.resumo].concat(r.items.map(i=>i.nome)).filter(Boolean).join(', ').slice(0,120); draft.pendente = null; semIA = true;
+    addBubble('ai','Calculei pelo repertório, sem gastar a IA.'+(medias.length ? ' Você não disse a quantidade de '+medias.join(', ')+': usei a sua última porção ou uma porção média. Se foi diferente, toque em "mudar quantidade".' : '')+(r.falta.length ? ' Não reconheci: '+r.falta.join(', ')+'. Use a busca ou adicione à mão.' : ''));
+    return true;
+  }
   function addBubble(role, text, imgs=[]){ const b = h('div',{class:'bubble '+role}, imgs.map(s=>h('img',{src:s,alt:'Foto enviada'})), text?h('div',{},text):null); chat.append(b); b.scrollIntoView({block:'end',behavior:'smooth'}); return b; }
-  async function send(){
-    const text = ta.value.trim();
-    if (busy || (!text && !pending.length)) return;
+  async function send(force){
+    force = force === true;
+    const text = force ? '' : ta.value.trim();
+    if (busy || (!force && !text && !pending.length)) return;
     const fresh = pending; pending=[]; drawPending();
     ta.value=''; ta.style.height='auto';
-    addBubble('me', text, fresh.map(p=>p.thumb));
+    if (!force) addBubble('me', text, fresh.map(p=>p.thumb));
     newPhotos.push(...fresh);
     if (text) transcript.push(text);
+    if (text && !fresh.length && (!newPhotos.length || draft.items.length) && semIa(text)){ drawDraft(); return; }
     if (!navigator.onLine || !cfg){
       if (text) draft.resumo = draft.resumo ? draft.resumo+'; '+text : text;
       draft.pendente = {texto: transcript.slice()};
@@ -1567,10 +1733,10 @@ function openMeal(existing, preset){
     }
     busy = true; const think = addBubble('ai','Calculando…'); think.classList.add('thinking');
     const imgs = newPhotos.slice(-3).map(p=>p.full);
-    const prompt = mealPrompt(draft, transcript, imgs.length, text || '(enviou só foto)');
+    const prompt = mealPrompt(draft, transcript, imgs.length, force ? '(confira os itens e os valores do registro atual e corrija o que precisar)' : text || '(enviou só foto)');
     try {
       const r = await run('askGemini', prompt, imgs);
-      applyAI(draft, r); draft.pendente = null;
+      applyAI(draft, r); draft.pendente = null; semIA = false;
       think.classList.remove('thinking'); think.replaceChildren(h('div',{}, r.mensagem || 'Anotei. Confere abaixo e salve.'));
     } catch(e){
       think.classList.remove('thinking');
@@ -1579,7 +1745,7 @@ function openMeal(existing, preset){
       else think.replaceChildren(h('div',{}, errMsg(e)+' Guardei seu texto; dá para adicionar os valores à mão.'));
     } finally { busy=false; drawDraft(); }
   }
-  const greet = existing ? null : h('div',{class:'bubble ai'}, state.info.hasKey ? 'Me conta o que você comeu, do jeito que quiser. Pode mandar foto do prato ou do rótulo da embalagem.' : 'Escreva o que você comeu e adicione os itens à mão.');
+  const greet = existing ? null : h('div',{class:'bubble ai'}, state.info.hasKey ? 'Me conta o que você comeu. Comidas comuns eu calculo na hora, sem IA. Também pode mandar foto do prato ou do rótulo.' : 'Escreva o que você comeu, ex.: 4 colheres de arroz, 1 concha de feijão e 1 bife. Sem a chave da IA, eu calculo as comidas mais comuns.');
   const body = h('div',{style:'display:flex;flex-direction:column;gap:14px'},
     h('label',{class:'f',for:'meal-when'},'Quando', when), greet, chat, draftBox, pendBox, composer,
     h('p',{class:'muted small',style:'margin:0'},'Dica: para falar em vez de digitar, use o microfone do teclado do celular.'),

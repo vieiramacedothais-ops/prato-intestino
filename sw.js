@@ -1,6 +1,6 @@
 // Prato & Intestino — guarda o app no celular para abrir sem internet.
-const VERSION = 'prato-login-v1';
-const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+const VERSION = 'prato-login-v2';
+const SHELL = ['./', './index.html', './config.js', './alimentos.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
