@@ -3049,7 +3049,7 @@ function pacote(L, d){
   if (v.jejum) dados.fasts = state.fasts.filter(f=>f.end>=desde).map(f=>({start:f.start, end:f.end}));
   if (v.plano && state.plan && state.plan.dias) { ensureIds(state.plan); state.plan.geradoEm = state.plan.geradoEm || Date.now(); } if (v.plano && state.plan && state.plan.dias) dados.plan = limpaPlano(state.plan);
   const vistos = new Set(L.vistos||[]);
-  return {tipo:'prato-nutri', v:1, cliente:{nome:L.meuNome, email:cfg.email}, nutri:d.nutri || null, ver:v, metas:v.meal || v.agua ? {kcal:v.meal ? g.kcal : 0, p:v.meal ? g.p : 0, agua:v.agua ? g.agua : 0, copo:g.copo} : null,
+  return {aviso:'Este arquivo é lido pelo app Prato & Intestino. Para ver os registros, abra este link: '+linkConvite(L.fileId), tipo:'prato-nutri', v:1, cliente:{nome:L.meuNome, email:cfg.email}, nutri:d.nutri || null, ver:v, metas:v.meal || v.agua ? {kcal:v.meal ? g.kcal : 0, p:v.meal ? g.p : 0, agua:v.agua ? g.agua : 0, copo:g.copo} : null,
     dados, vistos:[...vistos], planos:L.planos||[], entrada:lst(d.entrada,50).filter(x=>!vistos.has(x.id))};
 }
 const salvaNutri = () => { persistSoon(); return run('saveNutri', state.nutri); };
@@ -3114,7 +3114,7 @@ async function criarLigacao(email, meuNome, ver){
   const L = {fileId:f.id, email, nome:'', meuNome, ver, aceito:false, vistos:[], planos:[], avisos:[], plano:null, desde:Date.now()};
   try {
     const p = pacote(L, {entrada:[]}); p.atualizado = Date.now(); await uploadDoc(f.id, p);
-    L.permId = (await darAcesso(f.id, email, meuNome)).id;
+    L.permId = (await darAcesso(f.id, email)).id;
   } catch(e){ // não deixa um arquivo com dados sobrando pela metade
     gfetch(DRIVE+'/'+f.id, {method:'DELETE'}).catch(()=>{});
     if ((e.status===400 || e.status===403) && /recusou/.test(e.message)) throw new Error('O Google não conseguiu compartilhar com esse e-mail. Confira se é o Gmail certo da nutricionista.');
@@ -3122,8 +3122,8 @@ async function criarLigacao(email, meuNome, ver){
   }
   state.nutri = L; await salvaNutri();
 }
-const darAcesso = (id, email, meuNome) => gfetch(DRIVE+'/'+id+'/permissions?'+new URLSearchParams({sendNotificationEmail:'true', fields:'id', emailMessage:meuNome+' quer que você acompanhe os registros dele(a) no app Prato & Intestino. Abra este link e entre com este mesmo Gmail: '+linkConvite(id)}),
-  {method:'POST', body:JSON.stringify({type:'user', role:'writer', emailAddress:email})});
+// sem o e-mail do Google: o botão dele abre o arquivo cru no Drive, e não o app. Quem manda o link é o cliente.
+const darAcesso = (id, email) => gfetch(DRIVE+'/'+id+'/permissions?'+new URLSearchParams({sendNotificationEmail:'false', fields:'id'}), {method:'POST', body:JSON.stringify({type:'user', role:'writer', emailAddress:email})});
 async function desfazerLigacao(){
   const L = state.nutri; if (!L) return;
   if (!L.perdida) { try { await gfetch(DRIVE+'/'+L.fileId, {method:'DELETE'}); } catch(e){ if (e.status!==404) throw e; } }
@@ -3156,12 +3156,12 @@ async function openLigar(){
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { toast('Digite o Gmail da nutricionista'); return; }
     if (e===String(cfg.email).toLowerCase()) { toast('Esse é o seu próprio e-mail. Digite o da nutricionista.'); return; }
     if (!n) { toast('Digite o seu nome'); return; }
-    if (!aceito.checked) { toast('Marque a autorização para enviar'); return; }
+    if (!aceito.checked) { toast('Marque a autorização para continuar'); return; }
     if (precisaEntrar()) return;
-    ir.disabled = true; ir.textContent = 'Enviando…';
-    try { await criarLigacao(e, n, ver); s.close(); render(); openLigacao(); toast('Convite enviado'); }
-    catch(err){ toast(errMsg(err)); ir.disabled = false; ir.textContent = 'Enviar convite'; }
-  }}, 'Enviar convite');
+    ir.disabled = true; ir.textContent = 'Criando…';
+    try { await criarLigacao(e, n, ver); s.close(); render(); openLigacao(); toast('Convite criado. Agora mande o link.'); }
+    catch(err){ toast(errMsg(err)); ir.disabled = false; ir.textContent = 'Criar convite'; }
+  }}, 'Criar convite');
   const s = openSheet('Ligar à nutricionista', h('div',{style:'display:flex;flex-direction:column;gap:14px'},
     h('p',{class:'muted',style:'margin:0'},'Ela acompanha seus registros dos últimos '+LIGA_DIAS+' dias e manda exames e planos para o seu app.'),
     h('label',{class:'f',for:'lg-mail'},'Gmail da nutricionista', mail), h('label',{class:'f',for:'lg-nome'},'Seu nome, como ela vai ver', nome), verLista(ver),
@@ -3188,8 +3188,8 @@ function openLigacao(){
   }}, 'Desfazer ligação');
   const s = openSheet('Sua nutricionista', h('div',{style:'display:flex;flex-direction:column;gap:14px'},
     h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:8px'}, h('h3',{}, quem(L)), L.nome ? h('p',{class:'muted small',style:'margin:0;overflow-wrap:anywhere'}, L.email) : null,
-      h('p',{class:'small',style:'margin:0'+(L.perdida?';color:var(--warn)':'')}, L.perdida ? 'O arquivo desta ligação foi apagado do seu Drive. Desfaça a ligação e convide de novo.' : L.aceito ? 'Ligada ao seu app.' : 'Convite enviado. Ela ainda não abriu o link. Se o e-mail não chegou, mande o link para ela.'),
-      L.aceito || L.perdida ? null : h('button',{class:'btn ghost block',onclick:()=>copiaLink(linkConvite(L.fileId),'Abra este link e entre com o Gmail '+L.email+' para acompanhar meus registros:')},'Mandar o link')),
+      h('p',{class:'small',style:'margin:0'+(L.perdida?';color:var(--warn)':'')}, L.perdida ? 'O arquivo desta ligação foi apagado do seu Drive. Desfaça a ligação e convide de novo.' : L.aceito ? 'Ligada ao seu app.' : 'Falta ela entrar. Mande o link para ela, por exemplo pelo WhatsApp. Ela precisa abrir e entrar com o Gmail '+L.email+'.'),
+      L.aceito || L.perdida ? null : h('button',{class:'btn primary block',onclick:()=>copiaLink(linkConvite(L.fileId),'Abra este link e entre com o Gmail '+L.email+' para acompanhar meus registros:')},'Mandar o link')),
     L.perdida ? null : verLista(ver),
     h('p',{class:'muted small',style:'margin:0'},'Ao desfazer, ela deixa de ver seus registros. Os exames e planos que ela já mandou continuam com você. O que ela já viu ou anotou fora do app não dá para apagar.'), sair),
     L.perdida ? null : [h('button',{class:'btn ghost',onclick:()=>s.close()},'Cancelar'), salvar]);
@@ -3237,7 +3237,7 @@ const guardaRasc = () => (rasc ? idb.set('rasc', rasc) : idb.del('rasc')).catch(
 const vivo = c => state.clientes.find(y=>y.id===c.id) || c; // a sincronização pode ter trocado o objeto
 const primeiro = n => String(n||'').split(' ')[0];
 const salvaCliente = c => { persistSoon(); return run('saveCliente', c); };
-const idConvite = s => { s = String(s||'').trim(); const m = s.match(/[?&]cliente=([\w-]{10,100})/) || s.match(/^([\w-]{20,100})$/); return m ? m[1] : null; };
+const idConvite = s => { s = String(s||'').trim(); const m = s.match(/[?&]cliente=([\w-]{10,100})/) || s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{20,100})/) || s.match(/^([\w-]{20,100})$/); return m ? m[1] : null; };
 
 /* lê um cliente e entrega o que ainda não chegou ao arquivo dele */
 async function lerCliente(c){
@@ -3477,7 +3477,7 @@ function openSettings(){
       h('p',{class:'muted small',style:'margin:0'}, nf(goals().kcal)+' kcal · P '+goals().p+'g · C '+goals().c+'g · G '+goals().g+'g · Fibras '+goals().f+'g · '+goals().agua+' copos de água'),
       h('button',{class:'btn ghost block',onclick:()=>{ s.close(); openOnboarding(true); }},'Recalcular ou ajustar metas')),
     h('div',{class:'card',style:'margin:0;display:flex;flex-direction:column;gap:10px'}, h('h3',{},'Nutricionista'),
-      h('p',{class:'muted small',style:'margin:0'}, state.nutri ? (state.nutri.perdida ? 'A ligação com '+quem(state.nutri)+' parou.' : state.nutri.aceito ? 'Ligada a '+quem(state.nutri)+'.' : 'Convite enviado para '+quem(state.nutri)+'.') : 'Ela acompanha seus registros e manda exames e planos para o seu app. Você escolhe o que mostrar.'),
+      h('p',{class:'muted small',style:'margin:0'}, state.nutri ? (state.nutri.perdida ? 'A ligação com '+quem(state.nutri)+' parou.' : state.nutri.aceito ? 'Ligada a '+quem(state.nutri)+'.' : 'Convite criado para '+quem(state.nutri)+'. Falta ela abrir o link.') : 'Ela acompanha seus registros e manda exames e planos para o seu app. Você escolhe o que mostrar.'),
       ligaErr && state.nutri && !state.nutri.perdida ? h('p',{class:'small',style:'margin:0;color:var(--warn)'}, 'Ligação: '+ligaErr) : null,
       h('button',{class:'btn ghost block',onclick:()=>{ s.close(); openLigar(); }}, state.nutri ? 'Ver ou mudar a ligação' : 'Ligar à minha nutricionista'),
       h('button',{class:'link',style:'align-self:flex-start',onclick:()=>{ s.close(); abrirClientes(); }}, state.clientes.length ? 'Ver meus clientes' : 'Sou nutricionista: acompanhar clientes')),
